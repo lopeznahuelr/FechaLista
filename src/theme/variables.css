@@ -1,0 +1,127 @@
+/*
+ * FechaLista — design tokens
+ * Extraídos del sitio en producción (fechalista.netlify.app).
+ */
+:root {
+  /* Brand */
+  --fl-brand: #0d2340;
+  --fl-brand-rgb: 13, 35, 64;
+  --fl-accent: #ffc800;
+  --fl-accent-ink: #0d2340;
+  --fl-danger: #e52b2b;
+
+  /* Surfaces */
+  --fl-bg: #ffffff;
+  --fl-surface: #f6f6f5;
+  --fl-surface-2: #efefee;
+  --fl-ink: #0d0d0f;
+  --fl-muted: #5f5f66;
+  --fl-line: #e6e5e3;
+
+  /* Dark sections */
+  --fl-dark: #0c0d0e;
+  --fl-dark-2: #131416;
+  --fl-dark-line: #242529;
+
+  /* Shape and type */
+  --fl-radius: 20px;
+  --fl-radius-sm: 14px;
+  --fl-font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --fl-font-display: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  /* Ionic mappings */
+  --ion-font-family: var(--fl-font-sans);
+  --ion-background-color: var(--fl-bg);
+  --ion-background-color-rgb: 255, 255, 255;
+  --ion-text-color: var(--fl-ink);
+  --ion-text-color-rgb: 13, 13, 15;
+
+  --ion-color-primary: #0d2340;
+  --ion-color-primary-rgb: 13, 35, 64;
+  --ion-color-primary-contrast: #ffffff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #0b1f38;
+  --ion-color-primary-tint: #253a55;
+
+  --ion-color-secondary: #ffc800;
+  --ion-color-secondary-rgb: 255, 200, 0;
+  --ion-color-secondary-contrast: #0d2340;
+  --ion-color-secondary-contrast-rgb: 13, 35, 64;
+  --ion-color-secondary-shade: #e0b000;
+  --ion-color-secondary-tint: #ffd233;
+
+  --ion-color-tertiary: #5f5f66;
+  --ion-color-tertiary-rgb: 95, 95, 102;
+  --ion-color-tertiary-contrast: #ffffff;
+  --ion-color-tertiary-contrast-rgb: 255, 255, 255;
+  --ion-color-tertiary-shade: #54545a;
+  --ion-color-tertiary-tint: #6f6f75;
+
+  --ion-color-success: #2e7d32;
+  --ion-color-success-rgb: 46, 125, 50;
+  --ion-color-success-contrast: #ffffff;
+  --ion-color-success-contrast-rgb: 255, 255, 255;
+  --ion-color-success-shade: #286e2c;
+  --ion-color-success-tint: #438a46;
+
+  --ion-color-warning: #ffc800;
+  --ion-color-warning-rgb: 255, 200, 0;
+  --ion-color-warning-contrast: #0d2340;
+  --ion-color-warning-contrast-rgb: 13, 35, 64;
+  --ion-color-warning-shade: #e0b000;
+  --ion-color-warning-tint: #ffd233;
+
+  --ion-color-danger: #e52b2b;
+  --ion-color-danger-rgb: 229, 43, 43;
+  --ion-color-danger-contrast: #ffffff;
+  --ion-color-danger-contrast-rgb: 255, 255, 255;
+  --ion-color-danger-shade: #c92626;
+  --ion-color-danger-tint: #e84040;
+
+  --ion-color-dark: #0d0d0f;
+  --ion-color-dark-rgb: 13, 13, 15;
+  --ion-color-dark-contrast: #ffffff;
+  --ion-color-dark-contrast-rgb: 255, 255, 255;
+  --ion-color-dark-shade: #0b0b0d;
+  --ion-color-dark-tint: #252527;
+
+  --ion-color-medium: #5f5f66;
+  --ion-color-medium-rgb: 95, 95, 102;
+  --ion-color-medium-contrast: #ffffff;
+  --ion-color-medium-contrast-rgb: 255, 255, 255;
+  --ion-color-medium-shade: #54545a;
+  --ion-color-medium-tint: #6f6f75;
+
+  --ion-color-light: #f6f6f5;
+  --ion-color-light-rgb: 246, 246, 245;
+  --ion-color-light-contrast: #0d0d0f;
+  --ion-color-light-contrast-rgb: 13, 13, 15;
+  --ion-color-light-shade: #d8d8d7;
+  --ion-color-light-tint: #f7f7f6;
+
+  /* Ionic component defaults */
+  --ion-toolbar-background: var(--fl-bg);
+  --ion-toolbar-color: var(--fl-ink);
+  --ion-item-background: var(--fl-bg);
+  --ion-card-background: var(--fl-bg);
+  --ion-border-color: var(--fl-line);
+  --ion-color-step-50: #f2f2f1;
+  --ion-color-step-100: #e6e6e5;
+  --ion-color-step-150: #d9d9d8;
+  --ion-color-step-200: #cccccb;
+  --ion-color-step-250: #bfbfbe;
+  --ion-color-step-300: #b3b3b1;
+  --ion-color-step-350: #a6a6a4;
+  --ion-color-step-400: #999997;
+  --ion-color-step-450: #8c8c8a;
+  --ion-color-step-500: #808080;
+  --ion-color-step-550: #737373;
+  --ion-color-step-600: #666666;
+  --ion-color-step-650: #595959;
+  --ion-color-step-700: #4d4d4d;
+  --ion-color-step-750: #404040;
+  --ion-color-step-800: #333333;
+  --ion-color-step-850: #262626;
+  --ion-color-step-900: #1a1a1a;
+  --ion-color-step-950: #0d0d0d;
+}

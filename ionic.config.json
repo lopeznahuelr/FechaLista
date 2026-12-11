@@ -1,0 +1,7 @@
+{
+  "name": "fechalista-poc",
+  "integrations": {
+    "capacitor": {}
+  },
+  "type": "react-vite"
+}
