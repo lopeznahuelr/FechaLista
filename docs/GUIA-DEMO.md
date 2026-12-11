@@ -15,6 +15,8 @@ cómo se conecta Supabase.
 | `src/lib/remoteDb.ts` | Adaptador Supabase | Auth anónima, lecturas y RPC del ciclo |
 | `supabase/schema.sql` | Tablas, políticas (RLS) y funciones | Se corre una vez en Supabase |
 | `supabase/seed.sql` | Dos partidos y torneos de ejemplo | Se corre después del schema |
+| `supabase/schema-v3.sql` | Tablas `v3_*`, RPC y RLS de la plataforma nueva | Se corre después del schema 2.0 |
+| `supabase/seed-v3.sql` | Jornadas y árbitros de demo de la v3 | Llama a `v3_reset()` |
 | `supabase/limpiar-demo.sql` | Limpieza de datos de prueba | Se corre antes de una demo pública |
 | `.env` | URL y anon key de Supabase | Lo lee el build (no se commitea) |
 | `dist/` | Build web generado por Vite | Es lo que se publica en Netlify |
@@ -200,8 +202,8 @@ Usa la función `reiniciar_demo()` del schema.
 
 ```powershell
 npm run lint          # TypeScript + ESLint + Prettier
-npm run test:unit     # Vitest (11 pruebas)
-npm run test:e2e      # Playwright (5 pruebas, modo local)
+npm run test:unit     # Vitest (17 pruebas)
+npm run test:e2e      # Playwright (8 pruebas, modo local)
 npm run build         # build de producción
 ```
 
@@ -220,3 +222,60 @@ real aunque `.env` tenga credenciales.
 | `adb` no encuentra el emulador | Emulador apagado o trabado | `adb devices`, reiniciar el emulador |
 | El puerto 5173 está ocupado | Otro `npm run dev` corriendo | Cerrarlo o usar `--port 5174` |
 | La web de Netlify no comparte datos | Faltan las variables en Netlify | Site configuration → Environment variables y redeploy |
+
+---
+
+## 10. Plataforma v3 (jornadas, árbitros y organización)
+
+La v3 convive con la demo 2.0. No reemplaza ninguna ruta existente: agrega
+`/v3` y usa datos propios, separados de la demo anterior.
+
+### Rutas
+
+| Ruta | Quién entra | Qué hace |
+| --- | --- | --- |
+| `/v3` | Público | Selector de rol. Admin, árbitro u organización por código |
+| `/v3/admin` | Admin | Lista de jornadas, contadores y links para compartir |
+| `/v3/admin/nueva` | Admin | Crea una propuesta con N partidos |
+| `/v3/admin/jornada/:id` | Admin | Postulaciones, elección del árbitro, cierre y calificaciones |
+| `/v3/admin/arbitros` | Admin | Aprobar/suspender perfiles y marcar árbitros fijos |
+| `/v3/arbitro` | Árbitro | Propuestas abiertas, confirmaciones y servicios realizados |
+| `/v3/arbitro/perfil` | Árbitro | Alta y edición del perfil |
+| `/v3/j/:codigo` | Organización | Link sin cuenta para ver la propuesta y calificar |
+
+Código de admin de la POC: **`FL-2026`** (se puede cambiar con
+`VITE_ADMIN_CODIGO`). No es autenticación real: es una barrera de UI para la
+demo.
+
+### Flujo completo
+
+1. El admin crea la jornada. Se genera un código tipo `FL-ESC5`.
+2. El árbitro la ve en su bandeja y se postula.
+3. El admin revisa perfil, métricas y postulación, y elige.
+4. El árbitro confirma (o libera la fecha para que elijan a otro).
+5. El admin cierra: realizada, ausente o cancelada.
+6. La organización califica al árbitro desde el link; el árbitro califica a la
+   organización desde su panel. Puntaje 1–5 + comentario opcional.
+
+### Datos y Supabase
+
+- Sin `.env`, la v3 usa `localStorage` con las claves
+  `fechalista.v3.db.v1` y `fechalista.v3.session.v1`.
+- Con `.env`, usa tablas `v3_*` y las RPC `v3_*`. La demo 2.0 sigue usando las
+  tablas anteriores.
+- Puesta en marcha en un proyecto Supabase:
+  1. Ejecutar `supabase/schema.sql` y `supabase/seed.sql` para la demo 2.0.
+  2. Ejecutar `supabase/schema-v3.sql`.
+  3. Ejecutar `supabase/seed-v3.sql` (llama a `v3_reset()`).
+  4. Recompilar la web y el APK.
+
+La v3 también tiene su propio `v3_reset()` para volver a los datos de demo sin
+tocar la POC 2.0.
+
+### Qué falta para cerrar la v3
+
+- Login real de admin y árbitros (hoy hay código de acceso y sesión local).
+- Reemplazar los ids de actor explícitos de las RPC por `auth.uid()` y RLS por
+  rol.
+- Pagos y liquidaciones (fuera de alcance por ahora).
+- Publicación web/APK con el proyecto Supabase nuevo de São Paulo.

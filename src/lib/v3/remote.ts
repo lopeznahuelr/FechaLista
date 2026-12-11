@@ -1,0 +1,429 @@
+import { supabase } from '../supabase';
+
+import type {
+  ArbitroV3,
+  AsignacionV3,
+  Calificacion,
+  EstadoArbitro,
+  Fijo,
+  Jornada,
+  NuevaJornada,
+  NuevoArbitro,
+  PostulacionV3,
+  ResultadoCierre,
+  SesionV3,
+} from './types';
+import { generarCodigo } from './types';
+
+/**
+ * Adaptador Supabase de la v3.
+ *
+ * Las tablas `v3_*` son independientes de la POC 2.0 (`partidos`,
+ * `postulaciones`, `asignaciones`), así la demo anterior no se rompe.
+ *
+ * En esta etapa la escritura pasa por RPC `security definer` con ids de actor
+ * explícitos, porque todavía no hay login real. La iteración 6 reemplaza esos
+ * parámetros por `auth.uid()` y RLS por rol.
+ */
+
+interface ArbitroRow {
+  id: string;
+  nombre: string;
+  apellido: string | null;
+  whatsapp: string | null;
+  email: string | null;
+  zona: string | null;
+  zonas_cobertura: string[] | null;
+  modalidades: string[] | null;
+  categorias: string[] | null;
+  experiencia: number | null;
+  bio: string | null;
+  disponibilidad: string[] | null;
+  tarifa: number | null;
+  estado: EstadoArbitro;
+  created_at: string;
+}
+
+interface JornadaRow {
+  id: string;
+  codigo: string;
+  torneo: string;
+  organizador: string;
+  organizador_contacto: string | null;
+  fecha: string;
+  hora: string;
+  zona: string;
+  cancha: string;
+  modalidad: string;
+  categoria: string;
+  cantidad_partidos: number;
+  duracion_min: number;
+  honorario_arbitro: number;
+  comision_fechalista: number;
+  urgencia: boolean;
+  observaciones: string | null;
+  estado: Jornada['estado'];
+  created_at: string;
+}
+
+interface PostulacionRow {
+  id: string;
+  jornada_id: string;
+  arbitro_id: string;
+  mensaje: string | null;
+  estado: PostulacionV3['estado'];
+  created_at: string;
+}
+
+interface AsignacionRow {
+  id: string;
+  jornada_id: string;
+  arbitro_id: string;
+  estado: AsignacionV3['estado'];
+  created_at: string;
+}
+
+interface CalificacionRow {
+  id: string;
+  jornada_id: string;
+  autor_rol: Calificacion['autorRol'];
+  autor_nombre: string | null;
+  receptor_rol: Calificacion['receptorRol'];
+  receptor_id: string;
+  puntaje: number;
+  comentario: string | null;
+  created_at: string;
+}
+
+interface FijoRow {
+  id: string;
+  torneo: string;
+  organizador: string | null;
+  arbitro_id: string;
+  nota: string | null;
+  created_at: string;
+}
+
+function client() {
+  if (!supabase) throw new Error('Supabase no está configurado.');
+  return supabase;
+}
+
+function check(error: { message: string } | null, contexto: string): void {
+  if (error) throw new Error(`${contexto}: ${error.message}`);
+}
+
+function mapArbitro(row: ArbitroRow): ArbitroV3 {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    apellido: row.apellido ?? '',
+    whatsapp: row.whatsapp ?? '',
+    email: row.email ?? '',
+    zona: row.zona ?? '',
+    zonasCobertura: row.zonas_cobertura ?? [],
+    modalidades: row.modalidades ?? [],
+    categorias: row.categorias ?? [],
+    experiencia: row.experiencia ?? 0,
+    bio: row.bio ?? '',
+    disponibilidad: row.disponibilidad ?? [],
+    tarifa: row.tarifa,
+    estado: row.estado,
+    createdAt: row.created_at,
+  };
+}
+
+function mapJornada(row: JornadaRow): Jornada {
+  return {
+    id: row.id,
+    codigo: row.codigo,
+    torneo: row.torneo,
+    organizador: row.organizador,
+    organizadorContacto: row.organizador_contacto ?? '',
+    fecha: row.fecha,
+    hora: row.hora.slice(0, 5),
+    zona: row.zona,
+    cancha: row.cancha,
+    modalidad: row.modalidad,
+    categoria: row.categoria,
+    cantidadPartidos: row.cantidad_partidos,
+    duracionMin: row.duracion_min,
+    honorarioArbitro: row.honorario_arbitro,
+    comisionFechaLisa: row.comision_fechalista,
+    urgencia: row.urgencia,
+    observaciones: row.observaciones ?? '',
+    estado: row.estado,
+    createdAt: row.created_at,
+  };
+}
+
+function mapPostulacion(row: PostulacionRow): PostulacionV3 {
+  return {
+    id: row.id,
+    jornadaId: row.jornada_id,
+    arbitroId: row.arbitro_id,
+    mensaje: row.mensaje ?? '',
+    estado: row.estado,
+    createdAt: row.created_at,
+  };
+}
+
+function mapAsignacion(row: AsignacionRow): AsignacionV3 {
+  return {
+    id: row.id,
+    jornadaId: row.jornada_id,
+    arbitroId: row.arbitro_id,
+    estado: row.estado,
+    createdAt: row.created_at,
+  };
+}
+
+function mapCalificacion(row: CalificacionRow): Calificacion {
+  return {
+    id: row.id,
+    jornadaId: row.jornada_id,
+    autorRol: row.autor_rol,
+    autorNombre: row.autor_nombre ?? '',
+    receptorRol: row.receptor_rol,
+    receptorId: row.receptor_id,
+    puntaje: row.puntaje,
+    comentario: row.comentario ?? '',
+    createdAt: row.created_at,
+  };
+}
+
+function mapFijo(row: FijoRow): Fijo {
+  return {
+    id: row.id,
+    torneo: row.torneo,
+    organizador: row.organizador ?? '',
+    arbitroId: row.arbitro_id,
+    nota: row.nota ?? '',
+    createdAt: row.created_at,
+  };
+}
+
+export const remoteV3 = {
+  getSession(): SesionV3 {
+    return { rol: null, adminNombre: '', arbitroId: null };
+  },
+
+  setSession(_patch: Partial<SesionV3>): SesionV3 {
+    throw new Error('La sesión v3 se guarda en el dispositivo.');
+  },
+
+  async listArbitros(): Promise<ArbitroV3[]> {
+    const { data, error } = await client().from('v3_arbitros').select('*').order('nombre');
+    check(error, 'No se pudo leer la red de árbitros');
+    return ((data ?? []) as ArbitroRow[]).map(mapArbitro);
+  },
+
+  async crearArbitro(input: NuevoArbitro): Promise<ArbitroV3> {
+    const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const { data, error } = await client()
+      .from('v3_arbitros')
+      .insert({
+        id,
+        nombre: input.nombre,
+        apellido: input.apellido,
+        whatsapp: input.whatsapp || null,
+        email: input.email || null,
+        zona: input.zona,
+        zonas_cobertura: input.zonasCobertura,
+        modalidades: input.modalidades,
+        categorias: input.categorias,
+        experiencia: input.experiencia,
+        bio: input.bio || null,
+        disponibilidad: input.disponibilidad,
+        tarifa: input.tarifa,
+        ...(input.estado ? { estado: input.estado } : {}),
+      })
+      .select('*')
+      .single();
+    check(error, 'No se pudo crear el perfil del árbitro');
+    return mapArbitro(data as ArbitroRow);
+  },
+
+  async actualizarArbitro(arbitroId: string, patch: Partial<ArbitroV3>): Promise<void> {
+    const cambios: Record<string, unknown> = {};
+    if (patch.nombre !== undefined) cambios.nombre = patch.nombre;
+    if (patch.apellido !== undefined) cambios.apellido = patch.apellido;
+    if (patch.whatsapp !== undefined) cambios.whatsapp = patch.whatsapp || null;
+    if (patch.email !== undefined) cambios.email = patch.email || null;
+    if (patch.zona !== undefined) cambios.zona = patch.zona;
+    if (patch.zonasCobertura !== undefined) cambios.zonas_cobertura = patch.zonasCobertura;
+    if (patch.modalidades !== undefined) cambios.modalidades = patch.modalidades;
+    if (patch.categorias !== undefined) cambios.categorias = patch.categorias;
+    if (patch.experiencia !== undefined) cambios.experiencia = patch.experiencia;
+    if (patch.bio !== undefined) cambios.bio = patch.bio || null;
+    if (patch.disponibilidad !== undefined) cambios.disponibilidad = patch.disponibilidad;
+    if (patch.tarifa !== undefined) cambios.tarifa = patch.tarifa;
+    if (patch.estado !== undefined) cambios.estado = patch.estado;
+    const { error } = await client().from('v3_arbitros').update(cambios).eq('id', arbitroId);
+    check(error, 'No se pudo actualizar el perfil del árbitro');
+  },
+
+  async cambiarEstadoArbitro(arbitroId: string, estado: EstadoArbitro): Promise<void> {
+    await remoteV3.actualizarArbitro(arbitroId, { estado });
+  },
+
+  async listJornadas(): Promise<Jornada[]> {
+    const { data, error } = await client().from('v3_jornadas').select('*').order('fecha').order('hora');
+    check(error, 'No se pudieron leer las jornadas');
+    return ((data ?? []) as JornadaRow[]).map(mapJornada);
+  },
+
+  async crearJornada(input: NuevaJornada): Promise<Jornada> {
+    const sb = client();
+    for (let intento = 0; intento < 3; intento += 1) {
+      const { data, error } = await sb
+        .from('v3_jornadas')
+        .insert({
+          codigo: generarCodigo(),
+          torneo: input.torneo,
+          organizador: input.organizador,
+          organizador_contacto: input.organizadorContacto || null,
+          fecha: input.fecha,
+          hora: input.hora,
+          zona: input.zona,
+          cancha: input.cancha,
+          modalidad: input.modalidad,
+          categoria: input.categoria,
+          cantidad_partidos: input.cantidadPartidos,
+          duracion_min: input.duracionMin,
+          honorario_arbitro: input.honorarioArbitro,
+          comision_fechalista: input.comisionFechaLisa,
+          urgencia: input.urgencia,
+          observaciones: input.observaciones || null,
+          estado: 'publicada',
+        })
+        .select('*')
+        .single();
+      if (!error && data) return mapJornada(data as JornadaRow);
+      if (error && error.code !== '23505') check(error, 'No se pudo crear la jornada');
+    }
+    throw new Error('No se pudo generar un código único para la jornada.');
+  },
+
+  async actualizarJornada(jornadaId: string, patch: Partial<Jornada>): Promise<void> {
+    const cambios: Record<string, unknown> = {};
+    if (patch.fecha !== undefined) cambios.fecha = patch.fecha;
+    if (patch.hora !== undefined) cambios.hora = patch.hora;
+    if (patch.estado !== undefined) cambios.estado = patch.estado;
+    const { error } = await client().from('v3_jornadas').update(cambios).eq('id', jornadaId);
+    check(error, 'No se pudo actualizar la jornada');
+  },
+
+  async listPostulaciones(): Promise<PostulacionV3[]> {
+    const { data, error } = await client().from('v3_postulaciones').select('*').order('created_at');
+    check(error, 'No se pudieron leer las postulaciones');
+    return ((data ?? []) as PostulacionRow[]).map(mapPostulacion);
+  },
+
+  async postularse(jornadaId: string, arbitroId: string, mensaje: string): Promise<PostulacionV3> {
+    const sb = client();
+    const { data, error } = await sb.rpc('v3_postularse', {
+      p_jornada: jornadaId,
+      p_arbitro: arbitroId,
+      p_mensaje: mensaje.trim() || null,
+    });
+    check(error, 'No se pudo enviar la postulación');
+    const { data: row, error: readError } = await sb
+      .from('v3_postulaciones')
+      .select('*')
+      .eq('id', data as string)
+      .single();
+    check(readError, 'No se pudo leer la postulación');
+    return mapPostulacion(row as PostulacionRow);
+  },
+
+  async elegir(jornadaId: string, postulacionId: string): Promise<void> {
+    const { error } = await client().rpc('v3_elegir', {
+      p_jornada: jornadaId,
+      p_postulacion: postulacionId,
+    });
+    check(error, 'No se pudo elegir al árbitro');
+  },
+
+  async confirmar(jornadaId: string, arbitroId: string): Promise<void> {
+    const { error } = await client().rpc('v3_confirmar', {
+      p_jornada: jornadaId,
+      p_arbitro: arbitroId,
+    });
+    check(error, 'No se pudo confirmar la jornada');
+  },
+
+  async cancelarAsignacion(jornadaId: string, arbitroId: string): Promise<void> {
+    const { error } = await client().rpc('v3_cancelar_asignacion', {
+      p_jornada: jornadaId,
+      p_arbitro: arbitroId,
+    });
+    check(error, 'No se pudo liberar la jornada');
+  },
+
+  async cerrarJornada(jornadaId: string, resultado: ResultadoCierre): Promise<void> {
+    const { error } = await client().rpc('v3_cerrar', {
+      p_jornada: jornadaId,
+      p_resultado: resultado,
+    });
+    check(error, 'No se pudo cerrar la jornada');
+  },
+
+  async listAsignaciones(): Promise<AsignacionV3[]> {
+    const { data, error } = await client().from('v3_asignaciones').select('*').order('created_at');
+    check(error, 'No se pudieron leer las asignaciones');
+    return ((data ?? []) as AsignacionRow[]).map(mapAsignacion);
+  },
+
+  async listCalificaciones(): Promise<Calificacion[]> {
+    const { data, error } = await client().from('v3_calificaciones').select('*').order('created_at');
+    check(error, 'No se pudieron leer las calificaciones');
+    return ((data ?? []) as CalificacionRow[]).map(mapCalificacion);
+  },
+
+  async calificarOrganizador(
+    jornadaId: string,
+    puntaje: number,
+    comentario: string,
+    autorNombre: string,
+  ): Promise<void> {
+    const { error } = await client().rpc('v3_calificar_organizador', {
+      p_jornada: jornadaId,
+      p_puntaje: puntaje,
+      p_comentario: comentario.trim() || null,
+      p_autor: autorNombre.trim() || null,
+    });
+    check(error, 'No se pudo enviar la calificación');
+  },
+
+  async calificarArbitro(jornadaId: string, arbitroId: string, puntaje: number, comentario: string): Promise<void> {
+    const { error } = await client().rpc('v3_calificar_arbitro', {
+      p_jornada: jornadaId,
+      p_arbitro: arbitroId,
+      p_puntaje: puntaje,
+      p_comentario: comentario.trim() || null,
+    });
+    check(error, 'No se pudo enviar la calificación');
+  },
+
+  async listFijos(): Promise<Fijo[]> {
+    const { data, error } = await client().from('v3_fijos').select('*').order('created_at');
+    check(error, 'No se pudieron leer los árbitros fijos');
+    return ((data ?? []) as FijoRow[]).map(mapFijo);
+  },
+
+  async alternarFijo(torneo: string, organizador: string, arbitroId: string, nota = ''): Promise<void> {
+    const { error } = await client().rpc('v3_alternar_fijo', {
+      p_torneo: torneo,
+      p_organizador: organizador,
+      p_arbitro: arbitroId,
+      p_nota: nota.trim() || null,
+    });
+    check(error, 'No se pudo actualizar el árbitro fijo');
+  },
+
+  async reset(): Promise<void> {
+    const { error } = await client().rpc('v3_reset');
+    check(error, 'No se pudo reiniciar la v3');
+  },
+};

@@ -75,6 +75,7 @@ const Home: React.FC = () => {
           </Link>
           <nav className="home-nav" aria-label="Principal">
             <a href="#como-funciona">Cómo funciona</a>
+            <Link to="/v3">Plataforma v3</Link>
             <Link to="/demo">Panel demo</Link>
             <Link to="/registro">Soy árbitro</Link>
           </nav>
