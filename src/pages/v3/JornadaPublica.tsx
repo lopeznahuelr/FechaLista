@@ -1,4 +1,4 @@
-import { Link, useParams } from 'react-router-dom';
+﻿import { Link, useParams } from 'react-router-dom';
 
 import CalificarForm from '../../components/v3/CalificarForm';
 import V3Shell from '../../components/v3/V3Shell';
@@ -34,8 +34,8 @@ const JornadaPublica: React.FC = () => {
 
   if (!listo) {
     return (
-      <V3Shell rol="organizador" compacto>
-        <div className="v3-card">Cargando propuesta…</div>
+      <V3Shell rol="publico" compacto>
+        <div className="v3-card">Cargando…</div>
       </V3Shell>
     );
   }
@@ -43,9 +43,9 @@ const JornadaPublica: React.FC = () => {
   const jornada = jornadas.find((item) => item.codigo.toUpperCase() === (codigo ?? '').toUpperCase());
   if (!jornada) {
     return (
-      <V3Shell rol="organizador" compacto>
-        <Vacio titulo="No encontramos esa propuesta">
-          Revisá el código o pedile al admin un link nuevo. <Link to="/v3">Volver al inicio</Link>
+      <V3Shell rol="publico" compacto>
+        <Vacio titulo="No encontramos esa jornada">
+          Revisá el código o pedí un link nuevo. <Link to="/">Volver al inicio</Link>
         </Vacio>
       </V3Shell>
     );
@@ -58,12 +58,12 @@ const JornadaPublica: React.FC = () => {
   const cerrada = jornada.estado === 'realizada' || jornada.estado === 'cancelada';
 
   return (
-    <V3Shell rol="organizador" compacto>
+    <V3Shell rol="publico" compacto>
       <div className="v3-actions">
         <div>
           <h1 className="v3-card-title">{jornada.torneo}</h1>
           <p className="v3-card-sub">
-            Propuesta {jornada.codigo} · {jornada.organizador}
+            Jornada {jornada.codigo} · {jornada.organizador}
           </p>
         </div>
         <PillJornada estado={jornada.estado} />
@@ -72,7 +72,7 @@ const JornadaPublica: React.FC = () => {
       <div className="v3-split">
         <section className="v3-card">
           <div className="v3-card-head">
-            <h2 className="v3-card-title">Detalle del servicio</h2>
+            <h2 className="v3-card-title">Detalle</h2>
             <span className="v3-code">{jornada.codigo}</span>
           </div>
           <div className="v3-datos">
@@ -149,7 +149,7 @@ const JornadaPublica: React.FC = () => {
               </>
             ) : (
               <Vacio titulo="Estamos buscando árbitro">
-                El admin está revisando postulaciones. Esta página se actualiza sola.
+                El administrador está revisando postulaciones. Esta página se actualiza sola.
               </Vacio>
             )}
           </section>
@@ -178,7 +178,7 @@ const JornadaPublica: React.FC = () => {
           </section>
 
           <div className="v3-alert v3-alert--info">
-            Guardá este link: es tu acceso a la propuesta, sin usuario ni contraseña.
+            Guardá este link: es tu acceso a la jornada, sin usuario ni contraseña.
             {remoto ? ' Los cambios se sincronizan entre dispositivos.' : ''}
           </div>
         </aside>

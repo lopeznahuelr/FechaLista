@@ -1,13 +1,8 @@
-/**
- * Modelo 3.0 — propuestas (jornadas), árbitros, postulaciones, servicios,
- * calificaciones y árbitros fijos.
- *
- * La v3 convive con la POC 2.0: usa sus propias claves de localStorage y sus
- * propias tablas `v3_*` en Supabase. Así la demo anterior sigue funcionando
- * mientras construimos la plataforma.
+﻿/**
+ * Modelo de datos (plataforma).
  */
 
-export type RolV3 = 'admin' | 'arbitro' | 'organizador';
+export type Rol = 'admin' | 'arbitro' | 'organizador';
 
 export type EstadoJornada = 'publicada' | 'asignada' | 'confirmada' | 'realizada' | 'cancelada';
 
@@ -21,16 +16,13 @@ export type ResultadoCierre = 'realizada' | 'ausente' | 'cancelada';
 
 export type AutorCalificacion = 'organizador' | 'arbitro';
 
-/**
- * Perfil público del árbitro. Los datos sensibles (DNI, nacimiento) quedan
- * fuera de la POC: primero validamos el flujo.
- */
 export interface ArbitroV3 {
   id: string;
   nombre: string;
   apellido: string;
   whatsapp: string;
   email: string;
+  clave: string;
   zona: string;
   zonasCobertura: string[];
   modalidades: string[];
@@ -43,16 +35,22 @@ export interface ArbitroV3 {
   createdAt: string;
 }
 
-/**
- * Propuesta que el admin envía a la organización. Puede tener uno o varios
- * partidos en la misma fecha y lugar (una jornada).
- */
+export interface OrganizadorCuenta {
+  id: string;
+  nombre: string;
+  email: string;
+  clave: string;
+  whatsapp: string;
+  createdAt: string;
+}
+
 export interface Jornada {
   id: string;
   codigo: string;
   torneo: string;
   organizador: string;
   organizadorContacto: string;
+  organizadorId: string | null;
   fecha: string; // YYYY-MM-DD
   hora: string; // HH:mm
   zona: string;
@@ -98,7 +96,6 @@ export interface Calificacion {
   createdAt: string;
 }
 
-/** Relación de continuidad entre una organización/torneo y un árbitro. */
 export interface Fijo {
   id: string;
   torneo: string;
@@ -118,9 +115,10 @@ export interface MetricasArbitro {
 }
 
 export interface SesionV3 {
-  rol: RolV3 | null;
+  rol: Rol | null;
   adminNombre: string;
   arbitroId: string | null;
+  organizadorId: string | null;
 }
 
 export type NuevaJornada = Omit<Jornada, 'id' | 'codigo' | 'estado' | 'createdAt'>;
@@ -128,6 +126,8 @@ export type NuevaJornada = Omit<Jornada, 'id' | 'codigo' | 'estado' | 'createdAt
 export type NuevoArbitro = Omit<ArbitroV3, 'id' | 'createdAt' | 'estado'> & {
   estado?: EstadoArbitro;
 };
+
+export type NuevoOrganizador = Omit<OrganizadorCuenta, 'id' | 'createdAt'>;
 
 export const NOMBRES_ESTADO_JORNADA: Record<EstadoJornada, string> = {
   publicada: 'Buscando árbitro',
@@ -158,7 +158,7 @@ export const TORNEOS = [
   'La Organización',
   'Liga Castrol',
   'Exa Torneos',
-  'Bonsái Fútbol',
+  'Bonsaí Fútbol',
   'Copa de las Estrellas',
   'Super League',
   'La Tropa Torneos',
@@ -172,7 +172,6 @@ export const TORNEOS = [
   'Torneo Almafuerte',
 ];
 
-/** Total que paga la organización: honorario + comisión. */
 export function totalJornada(jornada: Pick<Jornada, 'honorarioArbitro' | 'comisionFechaLisa'>): number {
   return jornada.honorarioArbitro + jornada.comisionFechaLisa;
 }

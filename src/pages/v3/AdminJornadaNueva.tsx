@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
@@ -17,8 +17,9 @@ const AdminJornadaNueva: React.FC = () => {
 
   const [form, setForm] = useState<NuevaJornada>({
     torneo: 'Inter School Liniers',
-    organizador: 'Colegio San Martín',
+    organizador: '',
     organizadorContacto: '',
+    organizadorId: null,
     fecha: fechaPorDefecto(),
     hora: '09:40',
     zona: 'Mataderos, CABA',
@@ -38,11 +39,11 @@ const AdminJornadaNueva: React.FC = () => {
   if (!listo) {
     return (
       <V3Shell rol="admin">
-        <div className="v3-card">Cargando plataforma…</div>
+        <div className="v3-card">Cargando…</div>
       </V3Shell>
     );
   }
-  if (session.rol !== 'admin') return <Navigate to="/v3" replace />;
+  if (session.rol !== 'admin') return <Navigate to="/" replace />;
 
   const cambiar = <K extends keyof NuevaJornada>(campo: K, valor: NuevaJornada[K]) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -77,7 +78,7 @@ const AdminJornadaNueva: React.FC = () => {
         zona: form.zona.trim(),
         observaciones: form.observaciones.trim(),
       });
-      navigate(`/v3/admin/jornada/${jornada.id}`);
+      navigate(`/admin/jornada/${jornada.id}`);
     } catch (error) {
       setProblema(error instanceof Error ? error.message : 'No pudimos crear la jornada.');
     } finally {
@@ -89,12 +90,12 @@ const AdminJornadaNueva: React.FC = () => {
 
   return (
     <V3Shell rol="admin">
-      <Link to="/v3/admin" className="v3-link">
+      <Link to="/admin" className="v3-link">
         ← Volver a jornadas
       </Link>
       <div className="v3-actions v3-mt">
         <div>
-          <h1 className="v3-card-title">Nueva propuesta</h1>
+          <h1 className="v3-card-title">Nueva jornada</h1>
           <p className="v3-card-sub">
             Una jornada puede tener varios partidos. El código para la organización se genera solo.
           </p>
@@ -111,7 +112,7 @@ const AdminJornadaNueva: React.FC = () => {
             void guardar();
           }}
         >
-          <h2 className="v3-card-title">Datos de la propuesta</h2>
+          <h2 className="v3-card-title">Datos de la jornada</h2>
           <div className="v3-form v3-mt">
             <label className="v3-field">
               <span>Torneo</span>
@@ -160,7 +161,7 @@ const AdminJornadaNueva: React.FC = () => {
               <input
                 value={form.cancha}
                 onChange={(evento) => cambiar('cancha', evento.target.value)}
-                placeholder="Club Argentino de Mataderos — Cancha 1"
+                placeholder="Club / cancha"
               />
             </label>
             <label className="v3-field">
@@ -242,7 +243,7 @@ const AdminJornadaNueva: React.FC = () => {
           </div>
 
           <button type="submit" className="v3-btn v3-btn--primary v3-mt" disabled={guardando}>
-            {guardando ? 'Creando…' : 'Crear propuesta'}
+            {guardando ? 'Creando…' : 'Crear jornada'}
           </button>
         </form>
 
@@ -270,8 +271,7 @@ const AdminJornadaNueva: React.FC = () => {
               </div>
             </div>
             <p className="v3-small v3-muted v3-mt">
-              Al crear la propuesta se genera un código tipo <strong>FL-XXXXX</strong> para compartir con la
-              organización.
+              Al crear la jornada se genera un código tipo <strong>FL-XXXXX</strong> para compartir con la organización.
             </p>
           </div>
 
@@ -281,7 +281,7 @@ const AdminJornadaNueva: React.FC = () => {
               <ul className="v3-stack v3-mt">
                 {fijosDelTorneo.map((arbitro) => (
                   <li key={arbitro!.id} className="v3-small">
-                    ★ <strong>{`${arbitro!.nombre} ${arbitro!.apellido}`}</strong> · {arbitro!.zona}
+                    • <strong>{`${arbitro!.nombre} ${arbitro!.apellido}`}</strong> · {arbitro!.zona}
                   </li>
                 ))}
               </ul>

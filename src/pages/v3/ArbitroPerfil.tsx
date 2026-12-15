@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
@@ -7,7 +7,6 @@ import { useV3 } from '../../context/V3Context';
 import { CATEGORIAS, DIAS, MODALIDADES, NOMBRES_ESTADO_ARBITRO, ZONAS } from '../../lib/v3/types';
 
 const FRANJAS_DIA = ['Mañanas', 'Tardes', 'Noches'];
-
 const OPCIONES_DISPONIBILIDAD = [
   ...DIAS.flatMap((dia) => FRANJAS_DIA.map((franja) => `${dia} ${franja}`)),
   'Fines de semana',
@@ -18,6 +17,7 @@ interface FormPerfil {
   apellido: string;
   whatsapp: string;
   email: string;
+  clave: string;
   zona: string;
   zonasCobertura: string[];
   modalidades: string[];
@@ -41,6 +41,7 @@ const ArbitroPerfil: React.FC = () => {
     apellido: arbitro?.apellido ?? '',
     whatsapp: arbitro?.whatsapp ?? '',
     email: arbitro?.email ?? '',
+    clave: '',
     zona: arbitro?.zona ?? 'CABA',
     zonasCobertura: arbitro?.zonasCobertura ?? [],
     modalidades: arbitro?.modalidades ?? [],
@@ -61,7 +62,7 @@ const ArbitroPerfil: React.FC = () => {
       </V3Shell>
     );
   }
-  if (!esNuevo && (session.rol !== 'arbitro' || !arbitro)) return <Navigate to="/v3" replace />;
+  if (!esNuevo && (session.rol !== 'arbitro' || !arbitro)) return <Navigate to="/" replace />;
 
   const cambiar = <K extends keyof FormPerfil>(campo: K, valor: FormPerfil[K]) => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
@@ -82,16 +83,20 @@ const ArbitroPerfil: React.FC = () => {
       setProblema('Completá nombre y apellido.');
       return;
     }
+    if (!form.email.trim()) {
+      setProblema('El email es obligatorio (lo vas a usar para iniciar sesión).');
+      return;
+    }
+    if (esNuevo && form.clave.trim().length < 6) {
+      setProblema('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
     if (!form.zona) {
       setProblema('Elegí tu zona base.');
       return;
     }
     if (!form.modalidades.length) {
       setProblema('Elegí al menos una modalidad.');
-      return;
-    }
-    if (!form.disponibilidad.length) {
-      setProblema('Marcá al menos una franja de disponibilidad.');
       return;
     }
 
@@ -113,10 +118,12 @@ const ArbitroPerfil: React.FC = () => {
     setGuardando(true);
     try {
       if (esNuevo || !arbitro) {
-        await crearArbitro({ ...datos, estado: 'pendiente' });
-        navigate('/v3/arbitro');
+        await crearArbitro({ ...datos, clave: form.clave, estado: 'pendiente' });
+        navigate('/arbitro');
       } else {
-        await actualizarArbitro(arbitro.id, datos);
+        const patch: Partial<typeof datos & { clave: string }> = { ...datos };
+        if (form.clave.trim()) patch.clave = form.clave;
+        await actualizarArbitro(arbitro.id, patch);
         setAviso('Perfil actualizado.');
       }
     } catch (error) {
@@ -128,17 +135,17 @@ const ArbitroPerfil: React.FC = () => {
 
   return (
     <V3Shell rol="arbitro">
-      <Link to={esNuevo ? '/v3' : '/v3/arbitro'} className="v3-link">
+      <Link to={esNuevo ? '/' : '/arbitro'} className="v3-link">
         ← Volver
       </Link>
 
       <div className="v3-actions v3-mt">
         <div>
-          <h1 className="v3-card-title">{esNuevo ? 'Crear mi perfil' : 'Mi perfil'}</h1>
+          <h1 className="v3-card-title">{esNuevo ? 'Crear mi perfil de árbitro' : 'Mi perfil'}</h1>
           <p className="v3-card-sub">
             {esNuevo
-              ? 'Con estos datos el admin te muestra a las organizaciones. Después de crearlo queda pendiente de aprobación.'
-              : 'Tu perfil es la carta de presentación. Mantené actualizada tu zona y disponibilidad.'}
+              ? 'Creá tu perfil con tus datos y una contraseña. Queda pendiente de validación por un administrador; mientras tanto podés ver la plataforma.'
+              : 'Mantené actualizados tus datos, zona y disponibilidad.'}
           </p>
         </div>
         {arbitro ? (
@@ -157,7 +164,8 @@ const ArbitroPerfil: React.FC = () => {
         }}
       >
         <section className="v3-card">
-          <h2 className="v3-card-title">Identidad y contacto</h2>
+          <h2 className="v3-card-title">Cuenta y contacto</h2>
+          <p className="v3-card-sub">El email y la contraseña son para iniciar sesión.</p>
           <div className="v3-form v3-mt">
             <label className="v3-field">
               <span>Nombre *</span>
@@ -168,16 +176,31 @@ const ArbitroPerfil: React.FC = () => {
               <input value={form.apellido} onChange={(evento) => cambiar('apellido', evento.target.value)} />
             </label>
             <label className="v3-field">
-              <span>WhatsApp *</span>
+              <span>Email (usuario) *</span>
               <input
-                value={form.whatsapp}
-                onChange={(evento) => cambiar('whatsapp', evento.target.value)}
-                placeholder="+54 9 11 …"
+                type="email"
+                value={form.email}
+                onChange={(evento) => cambiar('email', evento.target.value)}
+                autoComplete="email"
               />
             </label>
             <label className="v3-field">
-              <span>Email</span>
-              <input type="email" value={form.email} onChange={(evento) => cambiar('email', evento.target.value)} />
+              <span>{esNuevo ? 'Contraseña *' : 'Nueva contraseña (opcional)'}</span>
+              <input
+                type="password"
+                value={form.clave}
+                onChange={(evento) => cambiar('clave', evento.target.value)}
+                placeholder={esNuevo ? 'Mínimo 6 caracteres' : 'Dejar vacío para no cambiar'}
+                autoComplete={esNuevo ? 'new-password' : 'new-password'}
+              />
+            </label>
+            <label className="v3-field">
+              <span>WhatsApp</span>
+              <input
+                value={form.whatsapp}
+                onChange={(evento) => cambiar('whatsapp', evento.target.value)}
+                placeholder="+54 9 11 ..."
+              />
             </label>
           </div>
         </section>
@@ -210,6 +233,16 @@ const ArbitroPerfil: React.FC = () => {
           <div className="v3-field v3-mt">
             <span>Zonas de cobertura</span>
             <div className="v3-check-group">
+              <label className={form.zonasCobertura.length === ZONAS.length ? 'v3-check is-on' : 'v3-check'}>
+                <input
+                  type="checkbox"
+                  checked={form.zonasCobertura.length === ZONAS.length}
+                  onChange={() =>
+                    cambiar('zonasCobertura', form.zonasCobertura.length === ZONAS.length ? [] : [...ZONAS])
+                  }
+                />
+                Todas
+              </label>
               {ZONAS.map((zona) => (
                 <label key={zona} className={form.zonasCobertura.includes(zona) ? 'v3-check is-on' : 'v3-check'}>
                   <input
@@ -224,8 +257,18 @@ const ArbitroPerfil: React.FC = () => {
           </div>
 
           <div className="v3-field v3-mt">
-            <span>Modalidades *</span>
+            <span>Modalidades / tipos de cancha *</span>
             <div className="v3-check-group">
+              <label className={form.modalidades.length === MODALIDADES.length ? 'v3-check is-on' : 'v3-check'}>
+                <input
+                  type="checkbox"
+                  checked={form.modalidades.length === MODALIDADES.length}
+                  onChange={() =>
+                    cambiar('modalidades', form.modalidades.length === MODALIDADES.length ? [] : [...MODALIDADES])
+                  }
+                />
+                Todas
+              </label>
               {MODALIDADES.map((modalidad) => (
                 <label key={modalidad} className={form.modalidades.includes(modalidad) ? 'v3-check is-on' : 'v3-check'}>
                   <input
@@ -242,6 +285,16 @@ const ArbitroPerfil: React.FC = () => {
           <div className="v3-field v3-mt">
             <span>Categorías</span>
             <div className="v3-check-group">
+              <label className={form.categorias.length === CATEGORIAS.length ? 'v3-check is-on' : 'v3-check'}>
+                <input
+                  type="checkbox"
+                  checked={form.categorias.length === CATEGORIAS.length}
+                  onChange={() =>
+                    cambiar('categorias', form.categorias.length === CATEGORIAS.length ? [] : [...CATEGORIAS])
+                  }
+                />
+                Todas
+              </label>
               {CATEGORIAS.map((categoria) => (
                 <label key={categoria} className={form.categorias.includes(categoria) ? 'v3-check is-on' : 'v3-check'}>
                   <input
@@ -257,9 +310,24 @@ const ArbitroPerfil: React.FC = () => {
         </section>
 
         <section className="v3-card">
-          <h2 className="v3-card-title">Disponibilidad *</h2>
+          <h2 className="v3-card-title">Disponibilidad</h2>
           <p className="v3-card-sub">Marcá las franjas en las que podés recibir propuestas.</p>
           <div className="v3-check-group v3-mt">
+            <label
+              className={form.disponibilidad.length === OPCIONES_DISPONIBILIDAD.length ? 'v3-check is-on' : 'v3-check'}
+            >
+              <input
+                type="checkbox"
+                checked={form.disponibilidad.length === OPCIONES_DISPONIBILIDAD.length}
+                onChange={() =>
+                  cambiar(
+                    'disponibilidad',
+                    form.disponibilidad.length === OPCIONES_DISPONIBILIDAD.length ? [] : [...OPCIONES_DISPONIBILIDAD],
+                  )
+                }
+              />
+              Todas
+            </label>
             {OPCIONES_DISPONIBILIDAD.map((opcion) => (
               <label key={opcion} className={form.disponibilidad.includes(opcion) ? 'v3-check is-on' : 'v3-check'}>
                 <input
@@ -292,7 +360,7 @@ const ArbitroPerfil: React.FC = () => {
               <textarea
                 value={form.bio}
                 onChange={(evento) => cambiar('bio', evento.target.value)}
-                placeholder="Contá tu experiencia, escuelas, ligas y qué te distingue."
+                placeholder="Contá tu experiencia, ligas y disponibilidad."
               />
             </label>
           </div>
@@ -303,8 +371,8 @@ const ArbitroPerfil: React.FC = () => {
             {guardando ? 'Guardando…' : esNuevo ? 'Crear mi perfil' : 'Guardar cambios'}
           </button>
           {!esNuevo ? (
-            <Link to="/v3/arbitro" className="v3-btn v3-btn--ghost">
-              Volver a propuestas
+            <Link to="/arbitro" className="v3-btn v3-btn--ghost">
+              Volver
             </Link>
           ) : null}
         </div>

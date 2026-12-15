@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
@@ -52,18 +52,18 @@ const AdminJornadaDetalle: React.FC = () => {
   if (!listo) {
     return (
       <V3Shell rol="admin">
-        <div className="v3-card">Cargando jornada…</div>
+        <div className="v3-card">Cargando…</div>
       </V3Shell>
     );
   }
-  if (session.rol !== 'admin') return <Navigate to="/v3" replace />;
+  if (session.rol !== 'admin') return <Navigate to="/" replace />;
 
   const jornada = jornadas.find((item) => item.id === id);
   if (!jornada) {
     return (
       <V3Shell rol="admin">
         <Vacio titulo="No encontramos esa jornada">
-          <Link to="/v3/admin">Volver a la lista</Link>
+          <Link to="/admin">Volver a la lista</Link>
         </Vacio>
       </V3Shell>
     );
@@ -77,7 +77,7 @@ const AdminJornadaDetalle: React.FC = () => {
   const calificacionesJornada = calificaciones.filter((item) => item.jornadaId === jornada.id);
   const calificacionOrganizacion = calificacionesJornada.find((item) => item.autorRol === 'organizador');
   const calificacionArbitro = calificacionesJornada.find((item) => item.autorRol === 'arbitro');
-  const linkOrganizacion = `${window.location.origin}/v3/j/${jornada.codigo}`;
+  const linkOrganizacion = `${window.location.origin}/j/${jornada.codigo}`;
   const asignable = jornada.estado === 'publicada' || jornada.estado === 'asignada';
   const cerrable = Boolean(asignacion && (asignacion.estado === 'pendiente' || asignacion.estado === 'confirmada'));
 
@@ -111,13 +111,13 @@ const AdminJornadaDetalle: React.FC = () => {
       setCopiado(true);
       window.setTimeout(() => setCopiado(false), 2000);
     } catch {
-      window.prompt('Copiá el link de la organización:', linkOrganizacion);
+      window.prompt('Copiá el link:', linkOrganizacion);
     }
   };
 
   return (
     <V3Shell rol="admin">
-      <Link to="/v3/admin" className="v3-link">
+      <Link to="/admin" className="v3-link">
         ← Volver a jornadas
       </Link>
 
@@ -137,13 +137,13 @@ const AdminJornadaDetalle: React.FC = () => {
         <div className="v3-stack">
           <section className="v3-card">
             <div className="v3-card-head">
-              <h2 className="v3-card-title">Propuesta</h2>
+              <h2 className="v3-card-title">Jornada</h2>
               <div className="v3-copy">
                 <span className="v3-code">{jornada.codigo}</span>
                 <button type="button" className="v3-btn v3-btn--sm v3-btn--ghost" onClick={copiar}>
                   {copiado ? 'Copiado' : 'Copiar link'}
                 </button>
-                <Link className="v3-btn v3-btn--sm v3-btn--ghost" to={`/v3/j/${jornada.codigo}`}>
+                <Link className="v3-btn v3-btn--sm v3-btn--ghost" to={`/j/${jornada.codigo}`}>
                   Ver como organización
                 </Link>
               </div>
@@ -225,7 +225,10 @@ const AdminJornadaDetalle: React.FC = () => {
                       <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} />
                       <div className="v3-arbitro-info">
                         <strong>
-                          {arbitro.nombre} {arbitro.apellido} {esFijo ? <Pill tono="wait">★ Fijo</Pill> : null}
+                          {arbitro.nombre} {arbitro.apellido} {esFijo ? <Pill tono="wait">★ Fijo</Pill> : null}{' '}
+                          <Pill tono={arbitro.estado === 'aprobado' ? 'ok' : 'wait'}>
+                            {NOMBRES_ESTADO_ARBITRO[arbitro.estado]}
+                          </Pill>
                         </strong>
                         <p>
                           {arbitro.zona} · {arbitro.modalidades.join(', ')} · {arbitro.categorias.join(', ')}
@@ -317,15 +320,15 @@ const AdminJornadaDetalle: React.FC = () => {
           </section>
 
           <section className="v3-card">
-            <h2 className="v3-card-title">Link de la organización</h2>
+            <h2 className="v3-card-title">Link para la organización</h2>
             <p className="v3-card-sub">
-              La organización entra sin cuenta. Puede ver la propuesta y calificar al árbitro al cerrar el servicio.
+              La organización entra sin cuenta. Puede ver la jornada y calificar al árbitro al cerrar el servicio.
             </p>
             <div className="v3-alert v3-alert--info v3-mt">
               <span className="v3-code">{jornada.codigo}</span>
             </div>
             <button type="button" className="v3-btn v3-btn--accent v3-btn--block" onClick={copiar}>
-              {copiado ? 'Link copiado' : 'Copiar link de la organización'}
+              {copiado ? 'Link copiado' : 'Copiar link'}
             </button>
           </section>
 

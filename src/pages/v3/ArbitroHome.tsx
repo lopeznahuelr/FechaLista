@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import CalificarForm from '../../components/v3/CalificarForm';
@@ -37,45 +37,38 @@ const ArbitroHome: React.FC = () => {
   if (!listo) {
     return (
       <V3Shell rol="arbitro">
-        <div className="v3-card">Cargando propuestas…</div>
+        <div className="v3-card">Cargando…</div>
       </V3Shell>
     );
   }
 
   const arbitro = arbitros.find((item) => item.id === session.arbitroId);
-  if (session.rol !== 'arbitro' || !arbitro) return <Navigate to="/v3" replace />;
+  if (session.rol !== 'arbitro' || !arbitro) return <Navigate to="/" replace />;
 
   const aprobado = arbitro.estado === 'aprobado';
-  const misAsignaciones = asignaciones.filter((asignacion) => asignacion.arbitroId === arbitro.id);
-  const misPostulaciones = postulaciones.filter((postulacion) => postulacion.arbitroId === arbitro.id);
+  const misAsignaciones = asignaciones.filter((a) => a.arbitroId === arbitro.id);
+  const misPostulaciones = postulaciones.filter((p) => p.arbitroId === arbitro.id);
   const metricas = metricasArbitro(arbitro.id, asignaciones, calificaciones);
-
-  const jornadaDe = (jornadaId: string): Jornada | undefined => jornadas.find((jornada) => jornada.id === jornadaId);
+  const jornadaDe = (jornadaId: string): Jornada | undefined => jornadas.find((j) => j.id === jornadaId);
 
   const pendientes = misAsignaciones
-    .filter((asignacion) => asignacion.estado === 'pendiente')
-    .map((asignacion) => ({ asignacion, jornada: jornadaDe(asignacion.jornadaId) }))
-    .filter((item): item is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } =>
-      Boolean(item.jornada),
-    );
+    .filter((a) => a.estado === 'pendiente')
+    .map((a) => ({ asignacion: a, jornada: jornadaDe(a.jornadaId) }))
+    .filter((i): i is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } => Boolean(i.jornada));
 
   const confirmadas = misAsignaciones
-    .filter((asignacion) => asignacion.estado === 'confirmada')
-    .map((asignacion) => ({ asignacion, jornada: jornadaDe(asignacion.jornadaId) }))
-    .filter((item): item is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } =>
-      Boolean(item.jornada),
-    );
+    .filter((a) => a.estado === 'confirmada')
+    .map((a) => ({ asignacion: a, jornada: jornadaDe(a.jornadaId) }))
+    .filter((i): i is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } => Boolean(i.jornada));
 
   const realizadas = misAsignaciones
-    .filter((asignacion) => asignacion.estado === 'realizada')
-    .map((asignacion) => ({ asignacion, jornada: jornadaDe(asignacion.jornadaId) }))
-    .filter((item): item is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } =>
-      Boolean(item.jornada),
-    );
+    .filter((a) => a.estado === 'realizada')
+    .map((a) => ({ asignacion: a, jornada: jornadaDe(a.jornadaId) }))
+    .filter((i): i is { asignacion: (typeof misAsignaciones)[number]; jornada: Jornada } => Boolean(i.jornada));
 
   const abiertas = jornadas
-    .filter((jornada) => jornada.estado === 'publicada' || jornada.estado === 'asignada')
-    .filter((jornada) => !misAsignaciones.some((asignacion) => asignacion.jornadaId === jornada.id));
+    .filter((j) => j.estado === 'publicada' || j.estado === 'asignada')
+    .filter((j) => !misAsignaciones.some((a) => a.jornadaId === j.id));
 
   const ejecutar = async (clave: string, accion: () => Promise<void>, mensajeExito: string) => {
     setProblema('');
@@ -91,13 +84,6 @@ const ArbitroHome: React.FC = () => {
     }
   };
 
-  const enviarPostulacion = (jornadaId: string) =>
-    ejecutar(
-      `pos-${jornadaId}`,
-      () => postularse(jornadaId, mensajes[jornadaId] ?? ''),
-      'Postulación enviada. El admin la revisa y te avisa por la plataforma.',
-    );
-
   return (
     <V3Shell rol="arbitro">
       <div className="v3-actions">
@@ -106,11 +92,11 @@ const ArbitroHome: React.FC = () => {
             Hola, {arbitro.nombre} <Pill tono={aprobado ? 'ok' : 'wait'}>{NOMBRES_ESTADO_ARBITRO[arbitro.estado]}</Pill>
           </h1>
           <p className="v3-card-sub">
-            {arbitro.zona} · {arbitro.modalidades.join(', ')} ·{' '}
+            {arbitro.zona} · {arbitro.modalidades.join(', ') || 'Sin modalidades'} ·{' '}
             <Estrellas valor={metricas.promedio} cantidad={metricas.calificaciones} />
           </p>
         </div>
-        <Link className="v3-btn v3-btn--ghost" to="/v3/arbitro/perfil">
+        <Link className="v3-btn v3-btn--ghost" to="/arbitro/perfil">
           Editar mi perfil
         </Link>
       </div>
@@ -119,8 +105,8 @@ const ArbitroHome: React.FC = () => {
       {aviso ? <div className="v3-alert v3-alert--ok">{aviso}</div> : null}
       {!aprobado ? (
         <div className="v3-alert v3-alert--info">
-          Tu perfil está <strong>{NOMBRES_ESTADO_ARBITRO[arbitro.estado].toLowerCase()}</strong>. El admin tiene que
-          aprobarlo para que puedas postularte. Mientras tanto podés completar tus datos.
+          Tu perfil está <strong>{NOMBRES_ESTADO_ARBITRO[arbitro.estado].toLowerCase()}</strong>. Podés ver las
+          jornadas, pero un administrador tiene que aprobarte para que puedas postularte.
         </div>
       ) : null}
 
@@ -151,7 +137,7 @@ const ArbitroHome: React.FC = () => {
         <section className="v3-card v3-mb">
           <h2 className="v3-card-title">Te eligieron · confirmá la jornada</h2>
           <p className="v3-card-sub">
-            Si confirmás, la organización ve la fecha cerrada. Si no podés, liberala para que el admin elija a otro.
+            Si confirmás, la fecha queda cerrada. Si no podés, liberala para que elijan a otro.
           </p>
           <div className="v3-stack v3-mt">
             {pendientes.map(({ asignacion, jornada }) => (
@@ -172,11 +158,7 @@ const ArbitroHome: React.FC = () => {
                     type="button"
                     className="v3-btn v3-btn--primary"
                     onClick={() =>
-                      void ejecutar(
-                        `conf-${jornada.id}`,
-                        () => confirmar(jornada.id),
-                        'Confirmaste tu asistencia. La jornada quedó cerrada.',
-                      )
+                      void ejecutar(`conf-${jornada.id}`, () => confirmar(jornada.id), 'Confirmaste tu asistencia.')
                     }
                     disabled={ocupado === `conf-${jornada.id}`}
                   >
@@ -186,11 +168,7 @@ const ArbitroHome: React.FC = () => {
                     type="button"
                     className="v3-btn v3-btn--ghost"
                     onClick={() =>
-                      void ejecutar(
-                        `lib-${jornada.id}`,
-                        () => cancelarAsignacion(jornada.id),
-                        'Liberaste la jornada. El admin puede elegir a otro árbitro.',
-                      )
+                      void ejecutar(`lib-${jornada.id}`, () => cancelarAsignacion(jornada.id), 'Liberaste la jornada.')
                     }
                     disabled={ocupado === `lib-${jornada.id}`}
                   >
@@ -206,10 +184,8 @@ const ArbitroHome: React.FC = () => {
       <section className="v3-card v3-mb">
         <div className="v3-card-head">
           <div>
-            <h2 className="v3-card-title">Propuestas abiertas</h2>
-            <p className="v3-card-sub">
-              Postulate y quedá a la espera de aprobación. El admin ve tu perfil, tus métricas y si sos fijo del torneo.
-            </p>
+            <h2 className="v3-card-title">Jornadas abiertas</h2>
+            <p className="v3-card-sub">Postulate y quedá a la espera de que el administrador te asigne.</p>
           </div>
         </div>
 
@@ -254,14 +230,14 @@ const ArbitroHome: React.FC = () => {
                         ? 'Elegido · esperando confirmación'
                         : postulacion.estado === 'pendiente'
                           ? 'Postulación enviada'
-                          : 'Descartado'}
+                          : 'No seleccionado'}
                     </Pill>
                     <span className="v3-small v3-muted">“{postulacion.mensaje}”</span>
                   </div>
                 ) : (
                   <div className="v3-inline">
                     <label className="v3-field">
-                      <span>Mensaje para el admin (opcional)</span>
+                      <span>Mensaje (opcional)</span>
                       <input
                         value={mensajes[jornada.id] ?? ''}
                         onChange={(evento) =>
@@ -273,7 +249,13 @@ const ArbitroHome: React.FC = () => {
                     <button
                       type="button"
                       className="v3-btn v3-btn--primary"
-                      onClick={() => void enviarPostulacion(jornada.id)}
+                      onClick={() =>
+                        void ejecutar(
+                          `pos-${jornada.id}`,
+                          () => postularse(jornada.id, mensajes[jornada.id] ?? ''),
+                          'Postulación enviada.',
+                        )
+                      }
                       disabled={!aprobado || ocupado === `pos-${jornada.id}`}
                     >
                       {ocupado === `pos-${jornada.id}` ? 'Enviando…' : 'Postularme'}
@@ -284,7 +266,7 @@ const ArbitroHome: React.FC = () => {
             );
           })}
           {!abiertas.length ? (
-            <Vacio titulo="No hay propuestas abiertas">Cuando el admin publique una jornada, va a aparecer acá.</Vacio>
+            <Vacio titulo="No hay jornadas abiertas">Cuando se publique una jornada, va a aparecer acá.</Vacio>
           ) : null}
         </div>
       </section>
@@ -309,9 +291,8 @@ const ArbitroHome: React.FC = () => {
       ) : null}
 
       <section className="v3-card">
-        <h2 className="v3-card-title">Servicios realizados</h2>
-        <p className="v3-card-sub">El feedback del torneo y tu devolución quedan en tu historial.</p>
-
+        <h2 className="v3-card-title">Historial</h2>
+        <p className="v3-card-sub">Jornadas realizadas y calificaciones.</p>
         <div className="v3-stack v3-mt">
           {realizadas.map(({ asignacion, jornada }) => {
             const recibida = calificaciones.find(
@@ -333,7 +314,7 @@ const ArbitroHome: React.FC = () => {
 
                 {recibida ? (
                   <div>
-                    <p className="v3-small v3-muted">Feedback del torneo</p>
+                    <p className="v3-small v3-muted">Calificación recibida</p>
                     <Estrellas valor={recibida.puntaje} />
                     <p className="v3-small">{recibida.comentario || 'Sin comentario.'}</p>
                   </div>
@@ -345,14 +326,14 @@ const ArbitroHome: React.FC = () => {
 
                 {propia ? (
                   <div>
-                    <p className="v3-small v3-muted">Tu devolución a la organización</p>
+                    <p className="v3-small v3-muted">Tu calificación a la organización</p>
                     <Estrellas valor={propia.puntaje} />
                     <p className="v3-small">{propia.comentario || 'Sin comentario.'}</p>
                   </div>
                 ) : (
                   <CalificarForm
-                    titulo="¿Cómo fue la organización?"
-                    descripcion="Calificá la jornada del 1 al 5. Tu devolución también alimenta la reputación del torneo."
+                    titulo="Calificar a la organización"
+                    descripcion="Puntaje del 1 al 5."
                     onEnviar={(puntaje, comentario) => calificarArbitro(jornada.id, puntaje, comentario)}
                   />
                 )}
@@ -360,9 +341,7 @@ const ArbitroHome: React.FC = () => {
             );
           })}
           {!realizadas.length ? (
-            <Vacio titulo="Todavía no tenés servicios cerrados">
-              Cuando el admin cierre una jornada realizada, va a aparecer acá con su calificación.
-            </Vacio>
+            <Vacio titulo="Todavía no tenés jornadas realizadas">Cuando cierres una jornada, va a aparecer acá.</Vacio>
           ) : null}
         </div>
       </section>

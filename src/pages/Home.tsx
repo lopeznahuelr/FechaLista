@@ -1,31 +1,21 @@
+﻿import { Capacitor } from '@capacitor/core';
 import { IonContent, IonPage } from '@ionic/react';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate } from 'react-router-dom';
 
 import { SOCIAL, WHATSAPP_URL } from '../lib/brand';
 import { openExternal } from '../lib/external';
 import './Home.css';
 
 const steps = [
-  {
-    number: '01',
-    title: 'Contanos qué necesitás',
-    text: 'Fecha, horario, cancha, modalidad y categoría.',
-  },
-  {
-    number: '02',
-    title: 'Buscamos el árbitro',
-    text: 'Revisamos la red según zona, disponibilidad y experiencia.',
-  },
+  { number: '01', title: 'Contanos qué necesitás', text: 'Fecha, horario, cancha, modalidad y categoría.' },
+  { number: '02', title: 'Buscamos el árbitro', text: 'Revisamos la red según zona, disponibilidad y experiencia.' },
   {
     number: '03',
     title: 'Te presentamos una opción',
     text: 'Quién es, su experiencia y las condiciones del servicio.',
   },
-  {
-    number: '04',
-    title: 'Confirmás y listo',
-    text: 'El árbitro recibe la convocatoria y queda confirmada la fecha.',
-  },
+  { number: '04', title: 'Confirmás y listo', text: 'El árbitro recibe la convocatoria y queda confirmada la fecha.' },
 ];
 
 const torneos = [
@@ -53,7 +43,7 @@ const faqs = [
   },
   {
     q: '¿Puedo pedir un árbitro para el mismo día?',
-    a: 'Sí. FechaLista busca especialmente resolver reemplazos y convocatorias de último momento. La disponibilidad depende de la zona, el horario y el partido.',
+    a: 'Sí. Buscamos resolver reemplazos y convocatorias de último momento. La disponibilidad depende de la zona, el horario y el partido.',
   },
   {
     q: '¿Qué tipos de partidos pueden solicitar árbitro?',
@@ -66,22 +56,42 @@ const faqs = [
 ];
 
 const Home: React.FC = () => {
+  const [scrolled, setScrolled] = useState(false);
+
+  // En la app nativa arrancamos directo en login; la web muestra el home público.
+  if (Capacitor.isNativePlatform()) {
+    return <Navigate to="/login" replace />;
+  }
   return (
     <IonPage>
-      <IonContent fullscreen className="fl-page">
-        <header className="home-header fl-container">
-          <Link to="/" className="home-brand" aria-label="FechaLista — inicio">
-            <img src="/images/FechaListaLogo.png" alt="FechaLista" />
-          </Link>
-          <nav className="home-nav" aria-label="Principal">
-            <a href="#como-funciona">Cómo funciona</a>
-            <Link to="/v3">Plataforma v3</Link>
-            <Link to="/demo">Panel demo</Link>
-            <Link to="/registro">Soy árbitro</Link>
-          </nav>
-          <Link to="/organizador" className="fl-btn fl-btn--primary home-header-cta">
-            Necesito un árbitro
-          </Link>
+      <IonContent fullscreen className="fl-page" scrollEvents onIonScroll={(e) => setScrolled(e.detail.scrollTop > 12)}>
+        <header className={scrolled ? 'home-header is-scrolled' : 'home-header'}>
+          <div className="home-header-inner fl-container">
+            <Link to="/" className="home-brand" aria-label="FechaLista — inicio">
+              <img src="/images/FechaListaLogo.png" alt="FechaLista" />
+            </Link>
+            <nav className="home-nav" aria-label="Principal">
+              <a href="#como-funciona">Cómo funciona</a>
+              <Link to="/sponsors">Sponsors</Link>
+              <Link to="/login">Soy árbitro</Link>
+            </nav>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <Link to="/login" className="fl-btn fl-btn--ghost home-header-cta" style={{ display: 'inline-flex' }}>
+                Iniciar sesión
+              </Link>
+              <a
+                className="fl-btn fl-btn--primary home-header-cta"
+                style={{ display: 'inline-flex' }}
+                href={WHATSAPP_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openExternal(WHATSAPP_URL);
+                }}
+              >
+                Necesito un árbitro
+              </a>
+            </div>
+          </div>
         </header>
 
         <section className="home-hero fl-container">
@@ -98,15 +108,22 @@ const Home: React.FC = () => {
               reemplazos y convocatorias de último momento.
             </p>
             <div className="home-actions">
-              <Link to="/organizador" className="fl-btn fl-btn--primary">
+              <a
+                className="fl-btn fl-btn--primary"
+                href={WHATSAPP_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openExternal(WHATSAPP_URL);
+                }}
+              >
                 Necesito un árbitro
-              </Link>
-              <Link to="/registro" className="fl-btn fl-btn--ghost">
+              </a>
+              <Link to="/login" className="fl-btn fl-btn--ghost">
                 Quiero ser árbitro
               </Link>
             </div>
-            <Link to="/ingresar" className="home-applink">
-              Probar la demo interactiva →
+            <Link to="/login" className="home-applink">
+              Iniciar sesión / crear cuenta →
             </Link>
             <p className="home-formats">
               Fútbol 5 · 6 · 7 · 8 · 9 · 11
@@ -209,7 +226,7 @@ const Home: React.FC = () => {
                   <span>Cada partido suma a tu historial en la red.</span>
                 </div>
               </div>
-              <Link to="/registro" className="fl-btn fl-btn--accent">
+              <Link to="/login" className="fl-btn fl-btn--accent">
                 Crear mi perfil de árbitro
               </Link>
             </div>
@@ -219,52 +236,46 @@ const Home: React.FC = () => {
         <section className="fl-section">
           <div className="fl-container">
             <p className="fl-eyebrow">Preguntas frecuentes</p>
-            <h2 className="fl-title">¿Tenés dudas?</h2>
-            <div className="home-faq">
+            <h2 className="fl-title">Lo que más nos preguntan</h2>
+            <div className="home-faqs">
               {faqs.map((faq) => (
-                <details key={faq.q}>
+                <details className="home-faq" key={faq.q}>
                   <summary>{faq.q}</summary>
-                  <p>{faq.a}</p>
+                  <p className="fl-muted">{faq.a}</p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="home-final">
-          <div className="fl-container">
-            <p className="fl-eyebrow">¿Te falta árbitro?</p>
-            <h2>No canceles la fecha.</h2>
-            <Link to="/ingresar?rol=organizador" className="fl-btn fl-btn--accent">
-              Necesito un árbitro
-            </Link>
-          </div>
-        </section>
-
         <footer className="home-footer">
-          <div className="fl-container">
-            <img src="/images/FechaListaLogo.png" alt="FechaLista" />
-            <p className="fl-muted home-footer-claim">Árbitros confiables para que ninguna fecha se quede sin jugar.</p>
-            <div className="home-footer-links">
-              <Link to="/demo">Panel demo</Link>
-              <Link to="/ingresar">Abrir la app</Link>
-              <button type="button" onClick={() => void openExternal(WHATSAPP_URL)}>
-                WhatsApp
-              </button>
-              <button type="button" onClick={() => void openExternal(SOCIAL.instagram)}>
-                Instagram
-              </button>
-              <button type="button" onClick={() => void openExternal(SOCIAL.email)}>
-                Email
-              </button>
-              <button type="button" onClick={() => void openExternal(`${SOCIAL.site}/terminos-y-condiciones`)}>
-                Términos
-              </button>
-              <button type="button" onClick={() => void openExternal(`${SOCIAL.site}/politica-de-privacidad`)}>
-                Privacidad
-              </button>
+          <div className="fl-container home-footer-inner">
+            <div>
+              <img src="/images/FechaListaLogo.png" alt="FechaLista" className="home-footer-logo" />
+              <p className="fl-muted">La red de árbitros más grande del país.</p>
             </div>
-            <p className="home-footer-copy">© 2026 FechaLista</p>
+            <div className="home-footer-links">
+              <Link to="/login">Iniciar sesión</Link>
+              <Link to="/sponsors">Sponsors</Link>
+              <a
+                href={WHATSAPP_URL}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openExternal(WHATSAPP_URL);
+                }}
+              >
+                WhatsApp
+              </a>
+              <a
+                href={SOCIAL.instagram}
+                onClick={(e) => {
+                  e.preventDefault();
+                  void openExternal(SOCIAL.instagram);
+                }}
+              >
+                Instagram
+              </a>
+            </div>
           </div>
         </footer>
       </IonContent>

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
@@ -8,7 +8,7 @@ import { formatearFecha, formatearPesos, totalJornada, type Jornada } from '../.
 
 const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jornada, postulantes }) => {
   const [copiado, setCopiado] = useState(false);
-  const link = `${window.location.origin}/v3/j/${jornada.codigo}`;
+  const link = `${window.location.origin}/j/${jornada.codigo}`;
 
   const copiar = async () => {
     try {
@@ -16,7 +16,7 @@ const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jorn
       setCopiado(true);
       window.setTimeout(() => setCopiado(false), 2000);
     } catch {
-      window.prompt('Copiá el link de la organización:', link);
+      window.prompt('Copiá el link:', link);
     }
   };
 
@@ -46,10 +46,7 @@ const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jorn
 
       <div className="v3-tags">
         <span className="v3-tag">Árbitro: {formatearPesos(jornada.honorarioArbitro)}</span>
-        <span className="v3-tag">
-          Total organización: {formatearPesos(totalJornada(jornada))} (incl. {formatearPesos(jornada.comisionFechaLisa)}
-          )
-        </span>
+        <span className="v3-tag">Total: {formatearPesos(totalJornada(jornada))}</span>
         {jornada.urgencia ? <span className="v3-tag v3-tag--urgente">Urgente</span> : null}
         <span className="v3-code">{jornada.codigo}</span>
       </div>
@@ -60,9 +57,9 @@ const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jorn
         </span>
         <div className="v3-copy">
           <button type="button" className="v3-btn v3-btn--sm v3-btn--ghost" onClick={copiar}>
-            {copiado ? 'Link copiado' : 'Copiar link organización'}
+            {copiado ? 'Copiado' : 'Copiar link'}
           </button>
-          <Link className="v3-btn v3-btn--sm v3-btn--primary" to={`/v3/admin/jornada/${jornada.id}`}>
+          <Link className="v3-btn v3-btn--sm v3-btn--primary" to={`/admin/jornada/${jornada.id}`}>
             Abrir
           </Link>
         </div>
@@ -72,7 +69,7 @@ const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jorn
 };
 
 const AdminJornadas: React.FC = () => {
-  const { session, jornadas, postulaciones, calificaciones, listo } = useV3();
+  const { session, jornadas, postulaciones, calificaciones, arbitros, listo } = useV3();
 
   const promedio = useMemo(() => {
     const recibidas = calificaciones.filter((item) => item.receptorRol === 'arbitro');
@@ -83,58 +80,96 @@ const AdminJornadas: React.FC = () => {
   if (!listo) {
     return (
       <V3Shell rol="admin">
-        <div className="v3-card">Cargando plataforma…</div>
+        <div className="v3-card">Cargando…</div>
       </V3Shell>
     );
   }
-  if (session.rol !== 'admin') return <Navigate to="/v3" replace />;
+  if (session.rol !== 'admin') return <Navigate to="/" replace />;
 
   const abiertas = jornadas.filter((jornada) => !['realizada', 'cancelada'].includes(jornada.estado));
   const cerradas = [...jornadas]
     .filter((jornada) => ['realizada', 'cancelada'].includes(jornada.estado))
     .sort((a, b) => `${b.fecha}${b.hora}`.localeCompare(`${a.fecha}${a.hora}`));
 
-  const sinArbitro = jornadas.filter((jornada) => jornada.estado === 'publicada').length;
+  const buscando = jornadas.filter((jornada) => jornada.estado === 'publicada').length;
+  const porConfirmar = jornadas.filter((jornada) => jornada.estado === 'asignada').length;
   const confirmadas = jornadas.filter((jornada) => jornada.estado === 'confirmada').length;
+  const realizadas = jornadas.filter((jornada) => jornada.estado === 'realizada').length;
+  const pendientesAprobar = arbitros.filter((a) => a.estado === 'pendiente').length;
+  const aprobados = arbitros.filter((a) => a.estado === 'aprobado').length;
+  const postulacionesPendientes = postulaciones.filter((p) => {
+    if (p.estado !== 'pendiente') return false;
+    const j = jornadas.find((x) => x.id === p.jornadaId);
+    return j && (j.estado === 'publicada' || j.estado === 'asignada');
+  }).length;
 
   return (
     <V3Shell rol="admin">
       <div className="v3-actions">
         <div>
-          <h1 className="v3-card-title">Jornadas</h1>
-          <p className="v3-card-sub">
-            Hola, {session.adminNombre}. De acá salen las propuestas que recibe la organización.
-          </p>
+          <h1 className="v3-card-title">Panel</h1>
+          <p className="v3-card-sub">Hola, {session.adminNombre || 'Administrador'}. Resumen de la operación.</p>
         </div>
-        <Link className="v3-btn v3-btn--accent" to="/v3/admin/nueva">
+        <Link className="v3-btn v3-btn--accent" to="/admin/nueva">
           + Nueva jornada
         </Link>
       </div>
 
       <div className="v3-kpis">
         <div className="v3-kpi">
-          <span>Propuestas activas</span>
+          <span>Jornadas activas</span>
           <strong>{abiertas.length}</strong>
           <small>publicadas, asignadas o confirmadas</small>
         </div>
         <div className="v3-kpi">
           <span>Buscando árbitro</span>
-          <strong>{sinArbitro}</strong>
-          <small>esperando postulaciones</small>
+          <strong>{buscando}</strong>
+          <small>sin asignar</small>
+        </div>
+        <div className="v3-kpi">
+          <span>Por confirmar</span>
+          <strong>{porConfirmar}</strong>
+          <small>árbitro elegido, falta confirmación</small>
         </div>
         <div className="v3-kpi">
           <span>Confirmadas</span>
           <strong>{confirmadas}</strong>
-          <small>con árbitro confirmado</small>
+          <small>listas para jugarse</small>
         </div>
         <div className="v3-kpi">
-          <span>Promedio de árbitros</span>
+          <span>Realizadas</span>
+          <strong>{realizadas}</strong>
+          <small>jornadas cerradas</small>
+        </div>
+        <div className="v3-kpi">
+          <span>Postulaciones pendientes</span>
+          <strong>{postulacionesPendientes}</strong>
+          <small>en jornadas abiertas</small>
+        </div>
+        <div className="v3-kpi">
+          <span>Árbitros aprobados</span>
+          <strong>{aprobados}</strong>
+          <small>{pendientesAprobar > 0 ? `${pendientesAprobar} pendiente(s) de validar` : 'sin pendientes'}</small>
+        </div>
+        <div className="v3-kpi">
+          <span>Calificación promedio</span>
           <strong>{promedio === null ? '—' : promedio.toFixed(1)}</strong>
           <small>{promedio === null ? 'sin calificaciones' : 'sobre 5 puntos'}</small>
         </div>
       </div>
 
-      <div className="v3-stack">
+      {pendientesAprobar > 0 ? (
+        <div className="v3-alert v3-alert--info v3-mb">
+          Tenés <strong>{pendientesAprobar}</strong> árbitro{pendientesAprobar === 1 ? '' : 's'} pendiente
+          {pendientesAprobar === 1 ? '' : 's'} de validación.{' '}
+          <Link to="/admin/arbitros" className="v3-link">
+            Revisar árbitros
+          </Link>
+        </div>
+      ) : null}
+
+      <h2 className="v3-card-title">Jornadas</h2>
+      <div className="v3-stack v3-mt">
         {abiertas.map((jornada) => (
           <JornadaCard
             key={jornada.id}
@@ -148,8 +183,11 @@ const AdminJornadas: React.FC = () => {
         ))}
         {!abiertas.length ? (
           <div className="v3-vacio">
-            <strong>No hay propuestas activas</strong>
-            <p>Creá la primera jornada para empezar a recibir postulaciones.</p>
+            <strong>No hay jornadas activas</strong>
+            <p>Creá una jornada para empezar a recibir postulaciones.</p>
+            <Link className="v3-btn v3-btn--primary v3-mt" to="/admin/nueva">
+              + Nueva jornada
+            </Link>
           </div>
         ) : null}
       </div>

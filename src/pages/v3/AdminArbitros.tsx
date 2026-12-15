@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
@@ -26,13 +26,24 @@ interface TarjetaArbitroProps {
   metricas: MetricasArbitro;
   fijos: Fijo[];
   onEstado: (estado: EstadoArbitro) => Promise<void>;
+  onGuardar: (patch: Partial<ArbitroV3>) => Promise<void>;
   onFijo: (torneo: string, organizador: string, nota: string) => Promise<void>;
 }
 
-const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijos, onEstado, onFijo }) => {
+const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijos, onEstado, onGuardar, onFijo }) => {
   const [torneo, setTorneo] = useState(TORNEOS[0]);
   const [nota, setNota] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const [form, setForm] = useState({
+    nombre: arbitro.nombre,
+    apellido: arbitro.apellido,
+    whatsapp: arbitro.whatsapp,
+    email: arbitro.email,
+    zona: arbitro.zona,
+    experiencia: String(arbitro.experiencia ?? 0),
+    tarifa: arbitro.tarifa != null ? String(arbitro.tarifa) : '',
+  });
 
   const ejecutar = async (accion: () => Promise<void>) => {
     setOcupado(true);
@@ -41,6 +52,21 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
     } finally {
       setOcupado(false);
     }
+  };
+
+  const guardar = async () => {
+    await ejecutar(async () => {
+      await onGuardar({
+        nombre: form.nombre.trim(),
+        apellido: form.apellido.trim(),
+        whatsapp: form.whatsapp.trim(),
+        email: form.email.trim(),
+        zona: form.zona.trim(),
+        experiencia: Number(form.experiencia) || 0,
+        tarifa: form.tarifa ? Number(form.tarifa) : null,
+      });
+      setEditando(false);
+    });
   };
 
   const fijoActual = fijos.find((fijo) => fijo.torneo === torneo);
@@ -55,13 +81,14 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
               {arbitro.nombre} {arbitro.apellido}
             </strong>
             <p>
-              {arbitro.zona} · {arbitro.experiencia} años de experiencia
+              {arbitro.zona || 'Sin zona'} · {arbitro.experiencia} años de experiencia
             </p>
             <p>
               {arbitro.modalidades.join(', ') || 'Sin modalidades'} ·{' '}
               {arbitro.categorias.join(', ') || 'Sin categorías'}
             </p>
             <p>{arbitro.disponibilidad.join(' · ') || 'Sin disponibilidad cargada'}</p>
+            <p className="v3-small v3-muted">Email (usuario): {arbitro.email || '—'}</p>
           </div>
         </div>
         <Pill tono={TONO_ESTADO[arbitro.estado]}>{NOMBRES_ESTADO_ARBITRO[arbitro.estado]}</Pill>
@@ -101,7 +128,7 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
               onClick={() => void ejecutar(() => onEstado('aprobado'))}
               disabled={ocupado}
             >
-              Aprobar
+              Aceptar
             </button>
             <button
               type="button"
@@ -109,7 +136,7 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
               onClick={() => void ejecutar(() => onEstado('rechazado'))}
               disabled={ocupado}
             >
-              Rechazar
+              Denegar
             </button>
           </>
         ) : null}
@@ -133,7 +160,69 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
             Reactivar
           </button>
         ) : null}
+        <button
+          type="button"
+          className="v3-btn v3-btn--sm v3-btn--ghost"
+          onClick={() => setEditando((v) => !v)}
+          disabled={ocupado}
+        >
+          {editando ? 'Cancelar edición' : 'Editar datos'}
+        </button>
       </div>
+
+      {editando ? (
+        <div className="v3-card v3-mt" style={{ boxShadow: 'none', background: '#fafafa' }}>
+          <h3 className="v3-card-title">Editar árbitro</h3>
+          <div className="v3-form v3-mt">
+            <label className="v3-field">
+              <span>Nombre</span>
+              <input value={form.nombre} onChange={(e) => setForm({ ...form, nombre: e.target.value })} />
+            </label>
+            <label className="v3-field">
+              <span>Apellido</span>
+              <input value={form.apellido} onChange={(e) => setForm({ ...form, apellido: e.target.value })} />
+            </label>
+            <label className="v3-field">
+              <span>WhatsApp</span>
+              <input value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} />
+            </label>
+            <label className="v3-field">
+              <span>Email (usuario)</span>
+              <input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+            </label>
+            <label className="v3-field">
+              <span>Zona</span>
+              <input value={form.zona} onChange={(e) => setForm({ ...form, zona: e.target.value })} />
+            </label>
+            <label className="v3-field">
+              <span>Experiencia (años)</span>
+              <input
+                type="number"
+                min={0}
+                value={form.experiencia}
+                onChange={(e) => setForm({ ...form, experiencia: e.target.value })}
+              />
+            </label>
+            <label className="v3-field">
+              <span>Tarifa de referencia</span>
+              <input
+                type="number"
+                min={0}
+                value={form.tarifa}
+                onChange={(e) => setForm({ ...form, tarifa: e.target.value })}
+              />
+            </label>
+          </div>
+          <button
+            type="button"
+            className="v3-btn v3-btn--primary v3-mt"
+            onClick={() => void guardar()}
+            disabled={ocupado}
+          >
+            Guardar cambios
+          </button>
+        </div>
+      ) : null}
 
       <hr className="v3-separador" />
 
@@ -166,8 +255,19 @@ const TarjetaArbitro: React.FC<TarjetaArbitroProps> = ({ arbitro, metricas, fijo
 };
 
 const AdminArbitros: React.FC = () => {
-  const { session, arbitros, asignaciones, calificaciones, fijos, cambiarEstadoArbitro, alternarFijo, listo } = useV3();
+  const {
+    session,
+    arbitros,
+    asignaciones,
+    calificaciones,
+    fijos,
+    cambiarEstadoArbitro,
+    actualizarArbitro,
+    alternarFijo,
+    listo,
+  } = useV3();
   const [problema, setProblema] = useState('');
+  const [filtro, setFiltro] = useState<'todos' | EstadoArbitro>('pendiente');
 
   if (!listo) {
     return (
@@ -176,12 +276,13 @@ const AdminArbitros: React.FC = () => {
       </V3Shell>
     );
   }
-  if (session.rol !== 'admin') return <Navigate to="/v3" replace />;
+  if (session.rol !== 'admin') return <Navigate to="/" replace />;
 
   const ordenados = [...arbitros].sort((a, b) => {
     const prioridad: Record<EstadoArbitro, number> = { pendiente: 0, aprobado: 1, suspendido: 2, rechazado: 3 };
     return prioridad[a.estado] - prioridad[b.estado] || a.nombre.localeCompare(b.nombre);
   });
+  const visibles = filtro === 'todos' ? ordenados : ordenados.filter((a) => a.estado === filtro);
 
   const aprobados = arbitros.filter((arbitro) => arbitro.estado === 'aprobado').length;
   const pendientes = arbitros.filter((arbitro) => arbitro.estado === 'pendiente').length;
@@ -199,6 +300,15 @@ const AdminArbitros: React.FC = () => {
     }
   };
 
+  const guardarArbitro = async (arbitroId: string, patch: Partial<ArbitroV3>) => {
+    setProblema('');
+    try {
+      await actualizarArbitro(arbitroId, patch);
+    } catch (error) {
+      setProblema(error instanceof Error ? error.message : 'No pudimos guardar los cambios.');
+    }
+  };
+
   const marcarFijo = async (arbitroId: string, torneo: string, organizador: string, nota: string) => {
     setProblema('');
     try {
@@ -213,7 +323,7 @@ const AdminArbitros: React.FC = () => {
       <div className="v3-actions">
         <div>
           <h1 className="v3-card-title">Árbitros</h1>
-          <p className="v3-card-sub">Perfiles, aprobación, métricas y continuidad por torneo.</p>
+          <p className="v3-card-sub">Validá perfiles, editá datos y controlá la red de árbitros.</p>
         </div>
       </div>
 
@@ -231,7 +341,7 @@ const AdminArbitros: React.FC = () => {
         <div className="v3-kpi">
           <span>Pendientes</span>
           <strong>{pendientes}</strong>
-          <small>esperando revisión</small>
+          <small>esperando validación</small>
         </div>
         <div className="v3-kpi">
           <span>Promedio</span>
@@ -242,39 +352,21 @@ const AdminArbitros: React.FC = () => {
 
       {problema ? <div className="v3-alert v3-alert--error">{problema}</div> : null}
 
-      {fijos.length ? (
-        <section className="v3-card v3-mb">
-          <h2 className="v3-card-title">Árbitros fijos</h2>
-          <p className="v3-card-sub">Continuidad acordada con una organización o torneo.</p>
-          <div className="v3-stack v3-mt">
-            {fijos.map((fijo) => {
-              const arbitro = arbitros.find((item) => item.id === fijo.arbitroId);
-              if (!arbitro) return null;
-              return (
-                <div key={fijo.id} className="v3-arbitro-row">
-                  <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} />
-                  <div className="v3-arbitro-info">
-                    <strong>
-                      ★ {arbitro.nombre} {arbitro.apellido} → {fijo.torneo}
-                    </strong>
-                    <p>{fijo.nota || 'Sin nota.'}</p>
-                  </div>
-                  <button
-                    type="button"
-                    className="v3-btn v3-btn--sm v3-btn--ghost"
-                    onClick={() => void marcarFijo(arbitro.id, fijo.torneo, fijo.organizador, '')}
-                  >
-                    Quitar
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      ) : null}
+      <div className="v3-copy v3-mb">
+        {(['pendiente', 'aprobado', 'rechazado', 'suspendido', 'todos'] as const).map((f) => (
+          <button
+            key={f}
+            type="button"
+            className={filtro === f ? 'v3-btn v3-btn--sm v3-btn--primary' : 'v3-btn v3-btn--sm v3-btn--ghost'}
+            onClick={() => setFiltro(f)}
+          >
+            {f === 'todos' ? 'Todos' : NOMBRES_ESTADO_ARBITRO[f]}
+          </button>
+        ))}
+      </div>
 
       <div className="v3-stack">
-        {ordenados.map((arbitro) => {
+        {visibles.map((arbitro) => {
           const propias = asignaciones.filter((asignacion) => asignacion.arbitroId === arbitro.id);
           const recibidasArbitro = calificaciones.filter(
             (calificacion) => calificacion.receptorRol === 'arbitro' && calificacion.receptorId === arbitro.id,
@@ -295,14 +387,15 @@ const AdminArbitros: React.FC = () => {
               metricas={metricas}
               fijos={fijos.filter((fijo) => fijo.arbitroId === arbitro.id)}
               onEstado={(estado) => cambiarEstado(arbitro.id, estado)}
+              onGuardar={(patch) => guardarArbitro(arbitro.id, patch)}
               onFijo={(torneo, organizador, nota) => marcarFijo(arbitro.id, torneo, organizador, nota)}
             />
           );
         })}
-        {!arbitros.length ? (
+        {!visibles.length ? (
           <div className="v3-vacio">
-            <strong>Todavía no hay árbitros</strong>
-            <p>Compartí el alta de perfil para empezar a armar la red.</p>
+            <strong>No hay árbitros {filtro === 'todos' ? 'cargados' : 'en este estado'}</strong>
+            <p>Cuando un árbitro cree su perfil, va a aparecer acá para que lo valides.</p>
           </div>
         ) : null}
       </div>

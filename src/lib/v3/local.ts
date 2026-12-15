@@ -1,4 +1,4 @@
-import {
+﻿import {
   ARBITROS_V3_DEMO,
   ASIGNACIONES_V3_DEMO,
   CALIFICACIONES_V3_DEMO,
@@ -16,6 +16,8 @@ import {
   type Jornada,
   type NuevaJornada,
   type NuevoArbitro,
+  type NuevoOrganizador,
+  type OrganizadorCuenta,
   type PostulacionV3,
   type ResultadoCierre,
   type SesionV3,
@@ -26,6 +28,7 @@ const SESSION_KEY = 'fechalista.v3.session.v1';
 
 interface Db {
   arbitros: ArbitroV3[];
+  organizadores: OrganizadorCuenta[];
   jornadas: Jornada[];
   postulaciones: PostulacionV3[];
   asignaciones: AsignacionV3[];
@@ -43,8 +46,10 @@ function clonar<T>(valor: T): T {
 }
 
 function seedDb(): Db {
+  // Conservado para referencia/manual: carga datos de ejemplo.
   return {
     arbitros: clonar(ARBITROS_V3_DEMO),
+    organizadores: [],
     jornadas: clonar(JORNADAS_V3_DEMO),
     postulaciones: clonar(POSTULACIONES_V3_DEMO),
     asignaciones: clonar(ASIGNACIONES_V3_DEMO),
@@ -53,25 +58,62 @@ function seedDb(): Db {
   };
 }
 
+function dbVacia(): Db {
+  return {
+    arbitros: [],
+    organizadores: [],
+    jornadas: [],
+    postulaciones: [],
+    asignaciones: [],
+    calificaciones: [],
+    fijos: [],
+  };
+}
+
+function normalizarArbitro(arbitro: Partial<ArbitroV3> & { id: string; nombre: string }): ArbitroV3 {
+  return {
+    apellido: '',
+    whatsapp: '',
+    email: '',
+    clave: arbitro.clave ?? '',
+    zona: '',
+    zonasCobertura: [],
+    modalidades: [],
+    categorias: [],
+    experiencia: 0,
+    bio: '',
+    disponibilidad: [],
+    tarifa: null,
+    estado: 'pendiente',
+    createdAt: new Date().toISOString(),
+    ...arbitro,
+  } as ArbitroV3;
+}
+
+function normalizarJornada(jornada: Jornada): Jornada {
+  return { ...jornada, organizadorId: jornada.organizadorId ?? null };
+}
+
 function readDb(): Db {
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (!raw) {
-      const fresh = seedDb();
+      const fresh = dbVacia();
       localStorage.setItem(DB_KEY, JSON.stringify(fresh));
       return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<Db>;
     return {
-      arbitros: parsed.arbitros ?? [],
-      jornadas: parsed.jornadas ?? [],
+      arbitros: (parsed.arbitros ?? []).map((a) => normalizarArbitro(a as ArbitroV3)),
+      organizadores: parsed.organizadores ?? [],
+      jornadas: (parsed.jornadas ?? []).map((j) => normalizarJornada(j as Jornada)),
       postulaciones: parsed.postulaciones ?? [],
       asignaciones: parsed.asignaciones ?? [],
       calificaciones: parsed.calificaciones ?? [],
       fijos: parsed.fijos ?? [],
     };
   } catch {
-    return seedDb();
+    return dbVacia();
   }
 }
 
@@ -82,11 +124,18 @@ function writeDb(db: Db): void {
 function leerSesion(): SesionV3 {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
-    if (raw) return { adminNombre: '', arbitroId: null, rol: null, ...(JSON.parse(raw) as Partial<SesionV3>) };
+    if (raw)
+      return {
+        rol: null,
+        adminNombre: '',
+        arbitroId: null,
+        organizadorId: null,
+        ...(JSON.parse(raw) as Partial<SesionV3>),
+      };
   } catch {
     /* ignore */
   }
-  return { rol: null, adminNombre: '', arbitroId: null };
+  return { rol: null, adminNombre: '', arbitroId: null, organizadorId: null };
 }
 
 function escribirSesion(sesion: SesionV3): SesionV3 {
@@ -104,10 +153,6 @@ function buscarJornada(db: Db, jornadaId: string): Jornada {
   return jornada;
 }
 
-/**
- * Adaptador localStorage de la v3. Reproduce las mismas reglas que las RPC de
- * Supabase para que la demo funcione sin backend.
- */
 export const localV3 = {
   getSession(): SesionV3 {
     return leerSesion();
@@ -123,9 +168,15 @@ export const localV3 = {
 
   async crearArbitro(input: NuevoArbitro): Promise<ArbitroV3> {
     const db = readDb();
+    const email = input.email.trim().toLowerCase();
+    if (email && db.arbitros.some((a) => a.email.trim().toLowerCase() === email)) {
+      throw new Error('Ya existe un perfil con ese email.');
+    }
     const arbitro: ArbitroV3 = {
       ...input,
       id: nuevoId('arb'),
+      email,
+      clave: input.clave ?? '',
       estado: input.estado ?? 'pendiente',
       createdAt: new Date().toISOString(),
     };
@@ -146,6 +197,30 @@ export const localV3 = {
     await localV3.actualizarArbitro(arbitroId, { estado });
   },
 
+  async listOrganizadores(): Promise<OrganizadorCuenta[]> {
+    return readDb().organizadores;
+  },
+
+  async crearOrganizador(input: NuevoOrganizador): Promise<OrganizadorCuenta> {
+    const db = readDb();
+    const email = input.email.trim().toLowerCase();
+    if (!email) throw new Error('El email es obligatorio.');
+    if (db.organizadores.some((o) => o.email.trim().toLowerCase() === email)) {
+      throw new Error('Ya existe una cuenta de organización con ese email.');
+    }
+    const organizador: OrganizadorCuenta = {
+      id: nuevoId('org'),
+      nombre: input.nombre.trim(),
+      email,
+      clave: input.clave,
+      whatsapp: input.whatsapp?.trim() ?? '',
+      createdAt: new Date().toISOString(),
+    };
+    db.organizadores.push(organizador);
+    writeDb(db);
+    return organizador;
+  },
+
   async listJornadas(): Promise<Jornada[]> {
     return ordenarJornadas(readDb().jornadas);
   },
@@ -158,6 +233,7 @@ export const localV3 = {
       ...input,
       id: nuevoId('jor'),
       codigo,
+      organizadorId: input.organizadorId ?? null,
       estado: 'publicada',
       createdAt: new Date().toISOString(),
     };
@@ -183,6 +259,11 @@ export const localV3 = {
     const jornada = buscarJornada(db, jornadaId);
     if (jornada.estado !== 'publicada' && jornada.estado !== 'asignada') {
       throw new Error('La jornada ya no recibe postulaciones.');
+    }
+    const arbitro = db.arbitros.find((a) => a.id === arbitroId);
+    if (!arbitro) throw new Error('El árbitro no existe.');
+    if (arbitro.estado !== 'aprobado') {
+      throw new Error('Tu perfil tiene que estar aprobado para postularte.');
     }
     const existente = db.postulaciones.find(
       (postulacion) => postulacion.jornadaId === jornadaId && postulacion.arbitroId === arbitroId,
@@ -323,7 +404,7 @@ export const localV3 = {
       autorRol: 'arbitro',
       autorNombre: arbitro ? `${arbitro.nombre} ${arbitro.apellido}`.trim() : 'Árbitro',
       receptorRol: 'organizador',
-      receptorId: `org:${jornada.torneo}`,
+      receptorId: jornada.organizadorId ? `org:${jornada.organizadorId}` : `org:${jornada.torneo}`,
       puntaje,
       comentario: comentario.trim(),
       createdAt: new Date().toISOString(),
@@ -354,7 +435,11 @@ export const localV3 = {
   },
 
   async reset(): Promise<void> {
-    localStorage.setItem(DB_KEY, JSON.stringify(seedDb()));
+    localStorage.setItem(DB_KEY, JSON.stringify(dbVacia()));
     localStorage.removeItem(SESSION_KEY);
+  },
+
+  async cargarDemo(): Promise<void> {
+    localStorage.setItem(DB_KEY, JSON.stringify(seedDb()));
   },
 };

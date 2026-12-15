@@ -1,101 +1,139 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+﻿import { beforeEach, describe, expect, test } from 'vitest';
 
 import { localV3 } from './local';
 import { metricasArbitro } from './types';
 
-describe('v3 local', () => {
+describe('local (plataforma)', () => {
   beforeEach(async () => {
     localStorage.clear();
     await localV3.reset();
   });
 
-  test('arranca con las jornadas y los árbitros de demo', async () => {
+  test('arranca vacía (base limpia)', async () => {
     const jornadas = await localV3.listJornadas();
     const arbitros = await localV3.listArbitros();
-    expect(jornadas).toHaveLength(4);
-    expect(arbitros).toHaveLength(4);
-    expect(jornadas.map((jornada) => jornada.codigo)).toContain('FL-ESC5');
+    expect(jornadas).toHaveLength(0);
+    expect(arbitros).toHaveLength(0);
   });
 
-  test('recorre postulación, elección, confirmación, cierre y calificación', async () => {
-    const postulacion = await localV3.postularse('jor-noche', 'arb-nico', 'Disponible para la noche.');
-    expect(postulacion.estado).toBe('pendiente');
-
-    await localV3.elegir('jor-noche', postulacion.id);
-    let jornadas = await localV3.listJornadas();
-    let asignaciones = await localV3.listAsignaciones();
-    expect(jornadas.find((jornada) => jornada.id === 'jor-noche')?.estado).toBe('asignada');
-    expect(asignaciones.find((asignacion) => asignacion.jornadaId === 'jor-noche')?.estado).toBe('pendiente');
-
-    await localV3.confirmar('jor-noche', 'arb-nico');
-    jornadas = await localV3.listJornadas();
-    asignaciones = await localV3.listAsignaciones();
-    expect(jornadas.find((jornada) => jornada.id === 'jor-noche')?.estado).toBe('confirmada');
-    expect(asignaciones.find((asignacion) => asignacion.jornadaId === 'jor-noche')?.estado).toBe('confirmada');
-
-    await localV3.cerrarJornada('jor-noche', 'realizada');
-    await localV3.calificarOrganizador('jor-noche', 5, 'Muy bien.', 'Liga Castrol');
-    await localV3.calificarArbitro('jor-noche', 'arb-nico', 4, 'Todo acordado.');
-
-    const calificaciones = await localV3.listCalificaciones();
-    const deLaJornada = calificaciones.filter((calificacion) => calificacion.jornadaId === 'jor-noche');
-    expect(deLaJornada).toHaveLength(2);
-    expect(deLaJornada.find((item) => item.autorRol === 'organizador')?.receptorId).toBe('arb-nico');
-    expect(deLaJornada.find((item) => item.autorRol === 'arbitro')?.receptorId).toBe('org:Liga Castrol');
-
-    const metricas = metricasArbitro('arb-nico', await localV3.listAsignaciones(), calificaciones);
-    expect(metricas.promedio).toBe(5);
-    expect(metricas.realizadas).toBe(2);
-  });
-
-  test('solo el árbitro elegido puede confirmar y calificar', async () => {
-    const postulacion = await localV3.postularse('jor-noche', 'arb-nico', '');
-    await localV3.elegir('jor-noche', postulacion.id);
-
-    await expect(localV3.confirmar('jor-noche', 'arb-cami')).rejects.toThrow(
-      'Solo el árbitro elegido puede confirmar.',
-    );
-    await expect(localV3.calificarOrganizador('jor-noche', 5, '', 'X')).rejects.toThrow(
-      'Solo se puede calificar una jornada cerrada.',
-    );
-  });
-
-  test('el código de la jornada se comparte y es único', async () => {
-    const nueva = await localV3.crearJornada({
-      torneo: 'Copa Amistad',
-      organizador: 'Club de prueba',
-      organizadorContacto: '',
-      fecha: '2030-01-10',
-      hora: '09:00',
+  test('recorre registro, aprobación, postulación, elección, confirmación, cierre y calificación', async () => {
+    const org = await localV3.crearOrganizador({
+      nombre: 'Ciao Futsal',
+      email: 'ciao@test.com',
+      clave: 'secreto1',
+      whatsapp: '',
+    });
+    const arbitro = await localV3.crearArbitro({
+      nombre: 'Nico',
+      apellido: 'Perez',
+      whatsapp: '',
+      email: 'nico@test.com',
+      clave: 'secreto1',
       zona: 'CABA',
-      cancha: 'Cancha de prueba',
-      modalidad: 'Fútbol 5',
+      zonasCobertura: ['CABA'],
+      modalidades: ['Fútbol 5'],
+      categorias: ['Mayores'],
+      experiencia: 3,
+      bio: '',
+      disponibilidad: [],
+      tarifa: null,
+    });
+    expect(arbitro.estado).toBe('pendiente');
+
+    const jornada = await localV3.crearJornada({
+      torneo: 'Ciao Futsal',
+      organizador: org.nombre,
+      organizadorContacto: '',
+      organizadorId: org.id,
+      fecha: '2026-12-20',
+      hora: '20:00',
+      zona: 'CABA',
+      cancha: 'Cancha 2',
+      modalidad: 'Fútbol 8',
       categoria: 'Mayores',
       cantidadPartidos: 2,
-      duracionMin: 60,
-      honorarioArbitro: 50000,
+      duracionMin: 50,
+      honorarioArbitro: 60000,
       comisionFechaLisa: 4000,
       urgencia: false,
       observaciones: '',
     });
-    expect(nueva.codigo).toMatch(/^FL-[A-Z2-9]{5}$/);
-    const todas = await localV3.listJornadas();
-    expect(new Set(todas.map((jornada) => jornada.codigo)).size).toBe(todas.length);
+
+    // Pendiente no puede postularse
+    await expect(localV3.postularse(jornada.id, arbitro.id, 'Voy')).rejects.toThrow(/aprobado/);
+
+    await localV3.cambiarEstadoArbitro(arbitro.id, 'aprobado');
+    const postulacion = await localV3.postularse(jornada.id, arbitro.id, 'Voy');
+    expect(postulacion.estado).toBe('pendiente');
+
+    await localV3.elegir(jornada.id, postulacion.id);
+    let jornadas = await localV3.listJornadas();
+    let asignaciones = await localV3.listAsignaciones();
+    expect(jornadas.find((j) => j.id === jornada.id)?.estado).toBe('asignada');
+    expect(asignaciones.find((a) => a.jornadaId === jornada.id)?.estado).toBe('pendiente');
+
+    await localV3.confirmar(jornada.id, arbitro.id);
+    jornadas = await localV3.listJornadas();
+    asignaciones = await localV3.listAsignaciones();
+    expect(jornadas.find((j) => j.id === jornada.id)?.estado).toBe('confirmada');
+    expect(asignaciones.find((a) => a.jornadaId === jornada.id)?.estado).toBe('confirmada');
+
+    await localV3.cerrarJornada(jornada.id, 'realizada');
+    await localV3.calificarOrganizador(jornada.id, 5, 'Todo en orden.', org.nombre);
+    await localV3.calificarArbitro(jornada.id, arbitro.id, 4, 'Buen torneo.');
+
+    const calificaciones = await localV3.listCalificaciones();
+    expect(calificaciones).toHaveLength(2);
+
+    const metricas = metricasArbitro(arbitro.id, await localV3.listAsignaciones(), calificaciones);
+    expect(metricas.promedio).toBe(5);
+    expect(metricas.realizadas).toBe(1);
   });
 
-  test('alterna árbitros fijos por torneo', async () => {
-    await localV3.alternarFijo('Copa Amistad', 'Club Villa Urquiza', 'arb-mati', 'Primeras fechas');
-    expect((await localV3.listFijos()).some((fijo) => fijo.arbitroId === 'arb-mati')).toBe(true);
-
-    await localV3.alternarFijo('Copa Amistad', 'Club Villa Urquiza', 'arb-mati');
-    expect((await localV3.listFijos()).some((fijo) => fijo.arbitroId === 'arb-mati')).toBe(false);
-  });
-
-  test('reset vuelve al estado de demo', async () => {
-    await localV3.postularse('jor-noche', 'arb-nico', '');
-    await localV3.reset();
+  test('un arbitro no puede postularse dos veces a la misma jornada', async () => {
+    const org = await localV3.crearOrganizador({ nombre: 'Org', email: 'o@t.com', clave: 'secreto1', whatsapp: '' });
+    const arbitro = await localV3.crearArbitro({
+      nombre: 'A',
+      apellido: 'B',
+      whatsapp: '',
+      email: 'a@t.com',
+      clave: 'secreto1',
+      zona: 'CABA',
+      zonasCobertura: ['CABA'],
+      modalidades: ['Fútbol 5'],
+      categorias: ['Mayores'],
+      experiencia: 1,
+      bio: '',
+      disponibilidad: [],
+      tarifa: null,
+      estado: 'aprobado',
+    });
+    const jornada = await localV3.crearJornada({
+      torneo: 'T',
+      organizador: org.nombre,
+      organizadorContacto: '',
+      organizadorId: org.id,
+      fecha: '2026-12-20',
+      hora: '20:00',
+      zona: 'CABA',
+      cancha: 'C1',
+      modalidad: 'Fútbol 5',
+      categoria: 'Mayores',
+      cantidadPartidos: 1,
+      duracionMin: 50,
+      honorarioArbitro: 1000,
+      comisionFechaLisa: 0,
+      urgencia: false,
+      observaciones: '',
+    });
+    await localV3.postularse(jornada.id, arbitro.id, 'Primera');
+    await localV3.postularse(jornada.id, arbitro.id, 'Segunda');
     const postulaciones = await localV3.listPostulaciones();
-    expect(postulaciones.some((postulacion) => postulacion.jornadaId === 'jor-noche')).toBe(false);
-    expect(await localV3.listJornadas()).toHaveLength(4);
+    expect(postulaciones.filter((p) => p.jornadaId === jornada.id && p.arbitroId === arbitro.id)).toHaveLength(1);
+  });
+
+  test('cargarDemo vuelve a cargar los datos de ejemplo', async () => {
+    await localV3.cargarDemo();
+    expect((await localV3.listJornadas()).length).toBeGreaterThan(0);
   });
 });

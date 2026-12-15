@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+﻿import { supabase } from '../supabase';
 
 import type {
   ArbitroV3,
@@ -9,6 +9,8 @@ import type {
   Jornada,
   NuevaJornada,
   NuevoArbitro,
+  NuevoOrganizador,
+  OrganizadorCuenta,
   PostulacionV3,
   ResultadoCierre,
   SesionV3,
@@ -19,11 +21,11 @@ import { generarCodigo } from './types';
  * Adaptador Supabase de la v3.
  *
  * Las tablas `v3_*` son independientes de la POC 2.0 (`partidos`,
- * `postulaciones`, `asignaciones`), así la demo anterior no se rompe.
+ * `postulaciones`, `asignaciones`), asÃƒÂ­ la demo anterior no se rompe.
  *
  * En esta etapa la escritura pasa por RPC `security definer` con ids de actor
- * explícitos, porque todavía no hay login real. La iteración 6 reemplaza esos
- * parámetros por `auth.uid()` y RLS por rol.
+ * explÃƒÂ­citos, porque todavÃƒÂ­a no hay login real. La iteraciÃƒÂ³n 6 reemplaza esos
+ * parÃƒÂ¡metros por `auth.uid()` y RLS por rol.
  */
 
 interface ArbitroRow {
@@ -32,6 +34,7 @@ interface ArbitroRow {
   apellido: string | null;
   whatsapp: string | null;
   email: string | null;
+  clave?: string | null;
   zona: string | null;
   zonas_cobertura: string[] | null;
   modalidades: string[] | null;
@@ -50,6 +53,7 @@ interface JornadaRow {
   torneo: string;
   organizador: string;
   organizador_contacto: string | null;
+  organizador_id?: string | null;
   fecha: string;
   hora: string;
   zona: string;
@@ -63,6 +67,15 @@ interface JornadaRow {
   urgencia: boolean;
   observaciones: string | null;
   estado: Jornada['estado'];
+  created_at: string;
+}
+
+interface OrganizadorRow {
+  id: string;
+  nombre: string;
+  email: string;
+  clave: string;
+  whatsapp: string | null;
   created_at: string;
 }
 
@@ -105,7 +118,7 @@ interface FijoRow {
 }
 
 function client() {
-  if (!supabase) throw new Error('Supabase no está configurado.');
+  if (!supabase) throw new Error('Supabase no estÃƒÂ¡ configurado.');
   return supabase;
 }
 
@@ -120,6 +133,7 @@ function mapArbitro(row: ArbitroRow): ArbitroV3 {
     apellido: row.apellido ?? '',
     whatsapp: row.whatsapp ?? '',
     email: row.email ?? '',
+    clave: row.clave ?? '',
     zona: row.zona ?? '',
     zonasCobertura: row.zonas_cobertura ?? [],
     modalidades: row.modalidades ?? [],
@@ -140,6 +154,7 @@ function mapJornada(row: JornadaRow): Jornada {
     torneo: row.torneo,
     organizador: row.organizador,
     organizadorContacto: row.organizador_contacto ?? '',
+    organizadorId: row.organizador_id ?? null,
     fecha: row.fecha,
     hora: row.hora.slice(0, 5),
     zona: row.zona,
@@ -205,16 +220,16 @@ function mapFijo(row: FijoRow): Fijo {
 
 export const remoteV3 = {
   getSession(): SesionV3 {
-    return { rol: null, adminNombre: '', arbitroId: null };
+    return { rol: null, adminNombre: '', arbitroId: null, organizadorId: null };
   },
 
   setSession(_patch: Partial<SesionV3>): SesionV3 {
-    throw new Error('La sesión v3 se guarda en el dispositivo.');
+    throw new Error('La sesiÃƒÂ³n v3 se guarda en el dispositivo.');
   },
 
   async listArbitros(): Promise<ArbitroV3[]> {
     const { data, error } = await client().from('v3_arbitros').select('*').order('nombre');
-    check(error, 'No se pudo leer la red de árbitros');
+    check(error, 'No se pudo leer la red de ÃƒÂ¡rbitros');
     return ((data ?? []) as ArbitroRow[]).map(mapArbitro);
   },
 
@@ -228,6 +243,7 @@ export const remoteV3 = {
         apellido: input.apellido,
         whatsapp: input.whatsapp || null,
         email: input.email || null,
+        clave: input.clave || null,
         zona: input.zona,
         zonas_cobertura: input.zonasCobertura,
         modalidades: input.modalidades,
@@ -240,7 +256,7 @@ export const remoteV3 = {
       })
       .select('*')
       .single();
-    check(error, 'No se pudo crear el perfil del árbitro');
+    check(error, 'No se pudo crear el perfil del ÃƒÂ¡rbitro');
     return mapArbitro(data as ArbitroRow);
   },
 
@@ -250,6 +266,7 @@ export const remoteV3 = {
     if (patch.apellido !== undefined) cambios.apellido = patch.apellido;
     if (patch.whatsapp !== undefined) cambios.whatsapp = patch.whatsapp || null;
     if (patch.email !== undefined) cambios.email = patch.email || null;
+    if (patch.clave !== undefined) cambios.clave = patch.clave || null;
     if (patch.zona !== undefined) cambios.zona = patch.zona;
     if (patch.zonasCobertura !== undefined) cambios.zonas_cobertura = patch.zonasCobertura;
     if (patch.modalidades !== undefined) cambios.modalidades = patch.modalidades;
@@ -260,7 +277,7 @@ export const remoteV3 = {
     if (patch.tarifa !== undefined) cambios.tarifa = patch.tarifa;
     if (patch.estado !== undefined) cambios.estado = patch.estado;
     const { error } = await client().from('v3_arbitros').update(cambios).eq('id', arbitroId);
-    check(error, 'No se pudo actualizar el perfil del árbitro');
+    check(error, 'No se pudo actualizar el perfil del ÃƒÂ¡rbitro');
   },
 
   async cambiarEstadoArbitro(arbitroId: string, estado: EstadoArbitro): Promise<void> {
@@ -283,6 +300,7 @@ export const remoteV3 = {
           torneo: input.torneo,
           organizador: input.organizador,
           organizador_contacto: input.organizadorContacto || null,
+          organizador_id: input.organizadorId || null,
           fecha: input.fecha,
           hora: input.hora,
           zona: input.zona,
@@ -302,7 +320,7 @@ export const remoteV3 = {
       if (!error && data) return mapJornada(data as JornadaRow);
       if (error && error.code !== '23505') check(error, 'No se pudo crear la jornada');
     }
-    throw new Error('No se pudo generar un código único para la jornada.');
+    throw new Error('No se pudo generar un cÃƒÂ³digo ÃƒÂºnico para la jornada.');
   },
 
   async actualizarJornada(jornadaId: string, patch: Partial<Jornada>): Promise<void> {
@@ -327,13 +345,13 @@ export const remoteV3 = {
       p_arbitro: arbitroId,
       p_mensaje: mensaje.trim() || null,
     });
-    check(error, 'No se pudo enviar la postulación');
+    check(error, 'No se pudo enviar la postulaciÃƒÂ³n');
     const { data: row, error: readError } = await sb
       .from('v3_postulaciones')
       .select('*')
       .eq('id', data as string)
       .single();
-    check(readError, 'No se pudo leer la postulación');
+    check(readError, 'No se pudo leer la postulaciÃƒÂ³n');
     return mapPostulacion(row as PostulacionRow);
   },
 
@@ -342,7 +360,7 @@ export const remoteV3 = {
       p_jornada: jornadaId,
       p_postulacion: postulacionId,
     });
-    check(error, 'No se pudo elegir al árbitro');
+    check(error, 'No se pudo elegir al ÃƒÂ¡rbitro');
   },
 
   async confirmar(jornadaId: string, arbitroId: string): Promise<void> {
@@ -393,7 +411,7 @@ export const remoteV3 = {
       p_comentario: comentario.trim() || null,
       p_autor: autorNombre.trim() || null,
     });
-    check(error, 'No se pudo enviar la calificación');
+    check(error, 'No se pudo enviar la calificaciÃƒÂ³n');
   },
 
   async calificarArbitro(jornadaId: string, arbitroId: string, puntaje: number, comentario: string): Promise<void> {
@@ -403,12 +421,57 @@ export const remoteV3 = {
       p_puntaje: puntaje,
       p_comentario: comentario.trim() || null,
     });
-    check(error, 'No se pudo enviar la calificación');
+    check(error, 'No se pudo enviar la calificaciÃƒÂ³n');
   },
 
+  async listOrganizadores(): Promise<OrganizadorCuenta[]> {
+    const { data, error } = await client().from('v3_organizadores').select('*').order('created_at');
+    if (error) {
+      const msg = error.message.toLowerCase();
+      if (
+        msg.includes('does not exist') ||
+        msg.includes('schema cache') ||
+        msg.includes('relation') ||
+        msg.includes('permission denied')
+      )
+        return [];
+      throw new Error(`No se pudieron leer las organizaciones: ${error.message}`);
+    }
+    return ((data ?? []) as OrganizadorRow[]).map((row) => ({
+      id: row.id,
+      nombre: row.nombre,
+      email: row.email,
+      clave: row.clave,
+      whatsapp: row.whatsapp ?? '',
+      createdAt: row.created_at,
+    }));
+  },
+
+  async crearOrganizador(input: NuevoOrganizador): Promise<OrganizadorCuenta> {
+    const { data, error } = await client()
+      .from('v3_organizadores')
+      .insert({
+        nombre: input.nombre.trim(),
+        email: input.email.trim().toLowerCase(),
+        clave: input.clave,
+        whatsapp: input.whatsapp?.trim() || null,
+      })
+      .select('*')
+      .single();
+    check(error, 'No se pudo crear la cuenta de organizaciÃ³n');
+    const row = data as OrganizadorRow;
+    return {
+      id: row.id,
+      nombre: row.nombre,
+      email: row.email,
+      clave: row.clave,
+      whatsapp: row.whatsapp ?? '',
+      createdAt: row.created_at,
+    };
+  },
   async listFijos(): Promise<Fijo[]> {
     const { data, error } = await client().from('v3_fijos').select('*').order('created_at');
-    check(error, 'No se pudieron leer los árbitros fijos');
+    check(error, 'No se pudieron leer los ÃƒÂ¡rbitros fijos');
     return ((data ?? []) as FijoRow[]).map(mapFijo);
   },
 
@@ -419,7 +482,7 @@ export const remoteV3 = {
       p_arbitro: arbitroId,
       p_nota: nota.trim() || null,
     });
-    check(error, 'No se pudo actualizar el árbitro fijo');
+    check(error, 'No se pudo actualizar el ÃƒÂ¡rbitro fijo');
   },
 
   async reset(): Promise<void> {

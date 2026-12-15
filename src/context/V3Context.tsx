@@ -1,8 +1,8 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+﻿import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { isSupabaseConfigured } from '../lib/supabase';
 import { dbV3, localV3 } from '../lib/v3';
-import { CODIGO_ADMIN } from '../lib/v3/config';
+import { ADMIN_CLAVE, ADMIN_USUARIO } from '../lib/v3/config';
 import type {
   ArbitroV3,
   AsignacionV3,
@@ -12,6 +12,8 @@ import type {
   Jornada,
   NuevaJornada,
   NuevoArbitro,
+  NuevoOrganizador,
+  OrganizadorCuenta,
   PostulacionV3,
   ResultadoCierre,
   SesionV3,
@@ -20,6 +22,7 @@ import type {
 interface V3State {
   session: SesionV3;
   arbitros: ArbitroV3[];
+  organizadores: OrganizadorCuenta[];
   jornadas: Jornada[];
   postulaciones: PostulacionV3[];
   asignaciones: AsignacionV3[];
@@ -29,8 +32,10 @@ interface V3State {
   error: string | null;
   remoto: boolean;
   refresh: () => Promise<void>;
-  entrarComoAdmin: (nombre: string, codigo: string) => boolean;
+  login: (usuario: string, clave: string) => Promise<{ ok: boolean; rol?: SesionV3['rol']; error?: string }>;
+  registrarOrganizador: (input: NuevoOrganizador) => Promise<OrganizadorCuenta>;
   entrarComoArbitro: (arbitroId: string) => void;
+  entrarComoOrganizador: (organizadorId: string) => void;
   salir: () => void;
   crearArbitro: (input: NuevoArbitro) => Promise<ArbitroV3>;
   actualizarArbitro: (arbitroId: string, patch: Partial<ArbitroV3>) => Promise<void>;
@@ -49,9 +54,14 @@ interface V3State {
 
 const V3Context = createContext<V3State | null>(null);
 
+function normalizar(valor: string): string {
+  return valor.trim().toLowerCase();
+}
+
 export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<SesionV3>(() => localV3.getSession());
   const [arbitros, setArbitros] = useState<ArbitroV3[]>([]);
+  const [organizadores, setOrganizadores] = useState<OrganizadorCuenta[]>([]);
   const [jornadas, setJornadas] = useState<Jornada[]>([]);
   const [postulaciones, setPostulaciones] = useState<PostulacionV3[]>([]);
   const [asignaciones, setAsignaciones] = useState<AsignacionV3[]>([]);
@@ -62,8 +72,9 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const refresh = useCallback(async () => {
     try {
-      const [arb, jor, pos, asi, cal, fij] = await Promise.all([
+      const [arb, org, jor, pos, asi, cal, fij] = await Promise.all([
         dbV3.listArbitros(),
+        dbV3.listOrganizadores(),
         dbV3.listJornadas(),
         dbV3.listPostulaciones(),
         dbV3.listAsignaciones(),
@@ -71,6 +82,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
         dbV3.listFijos(),
       ]);
       setArbitros(arb);
+      setOrganizadores(org);
       setJornadas(jor);
       setPostulaciones(pos);
       setAsignaciones(asi);
@@ -78,7 +90,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       setFijos(fij);
       setError(null);
     } catch (problema) {
-      setError(problema instanceof Error ? problema.message : 'No pudimos leer los datos de la plataforma.');
+      setError(problema instanceof Error ? problema.message : 'No pudimos leer los datos.');
     } finally {
       setSession(localV3.getSession());
       setListo(true);
@@ -86,7 +98,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   }, []);
 
   useEffect(() => {
-    // Carga inicial del store local/Supabase al montar la app.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
@@ -104,24 +115,64 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     };
   }, [refresh]);
 
-  const entrarComoAdmin = useCallback((nombre: string, codigo: string) => {
-    if (codigo.trim().toUpperCase() !== CODIGO_ADMIN.toUpperCase()) return false;
-    setSession(localV3.setSession({ rol: 'admin', adminNombre: nombre.trim() || 'Admin', arbitroId: null }));
-    return true;
+  const login = useCallback(async (usuario: string, clave: string) => {
+    const u = usuario.trim();
+    const c = clave;
+    if (!u || !c) return { ok: false, error: 'Completá usuario y contraseña.' };
+
+    if (normalizar(u) === normalizar(ADMIN_USUARIO) && c === ADMIN_CLAVE) {
+      setSession(
+        localV3.setSession({ rol: 'admin', adminNombre: ADMIN_USUARIO, arbitroId: null, organizadorId: null }),
+      );
+      return { ok: true, rol: 'admin' as const };
+    }
+
+    // Refrescar para tener datos actuales antes de validar.
+    const [arbs, orgs] = await Promise.all([dbV3.listArbitros(), dbV3.listOrganizadores()]);
+    setArbitros(arbs);
+    setOrganizadores(orgs);
+
+    const org = orgs.find((o) => normalizar(o.email) === normalizar(u) && o.clave === c);
+    if (org) {
+      setSession(localV3.setSession({ rol: 'organizador', adminNombre: '', arbitroId: null, organizadorId: org.id }));
+      return { ok: true, rol: 'organizador' as const };
+    }
+
+    const arb = arbs.find((a) => normalizar(a.email) === normalizar(u) && (a.clave ?? '') === c);
+    if (arb) {
+      setSession(localV3.setSession({ rol: 'arbitro', adminNombre: '', arbitroId: arb.id, organizadorId: null }));
+      return { ok: true, rol: 'arbitro' as const };
+    }
+
+    return { ok: false, error: 'Usuario o contraseña incorrectos.' };
   }, []);
 
+  const registrarOrganizador = useCallback(
+    async (input: NuevoOrganizador) => {
+      const org = await dbV3.crearOrganizador(input);
+      setSession(localV3.setSession({ rol: 'organizador', adminNombre: '', arbitroId: null, organizadorId: org.id }));
+      await refresh();
+      return org;
+    },
+    [refresh],
+  );
+
   const entrarComoArbitro = useCallback((arbitroId: string) => {
-    setSession(localV3.setSession({ rol: 'arbitro', arbitroId, adminNombre: '' }));
+    setSession(localV3.setSession({ rol: 'arbitro', arbitroId, adminNombre: '', organizadorId: null }));
+  }, []);
+
+  const entrarComoOrganizador = useCallback((organizadorId: string) => {
+    setSession(localV3.setSession({ rol: 'organizador', organizadorId, adminNombre: '', arbitroId: null }));
   }, []);
 
   const salir = useCallback(() => {
-    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null }));
+    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null, organizadorId: null }));
   }, []);
 
   const crearArbitro = useCallback(
     async (input: NuevoArbitro) => {
       const arbitro = await dbV3.crearArbitro(input);
-      setSession(localV3.setSession({ rol: 'arbitro', arbitroId: arbitro.id, adminNombre: '' }));
+      setSession(localV3.setSession({ rol: 'arbitro', arbitroId: arbitro.id, adminNombre: '', organizadorId: null }));
       await refresh();
       return arbitro;
     },
@@ -157,7 +208,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const postularse = useCallback(
     async (jornadaId: string, mensaje: string) => {
-      if (!arbitroActual) throw new Error('Entrá como árbitro para postularte.');
+      if (!arbitroActual) throw new Error('Iniciá sesión como árbitro para postularte.');
       await dbV3.postularse(jornadaId, arbitroActual, mensaje);
       await refresh();
     },
@@ -174,7 +225,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const confirmar = useCallback(
     async (jornadaId: string) => {
-      if (!arbitroActual) throw new Error('Entrá como árbitro para confirmar.');
+      if (!arbitroActual) throw new Error('Iniciá sesión como árbitro para confirmar.');
       await dbV3.confirmar(jornadaId, arbitroActual);
       await refresh();
     },
@@ -183,7 +234,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const cancelarAsignacion = useCallback(
     async (jornadaId: string) => {
-      if (!arbitroActual) throw new Error('Entrá como árbitro para liberar la jornada.');
+      if (!arbitroActual) throw new Error('Iniciá sesión como árbitro para liberar la jornada.');
       await dbV3.cancelarAsignacion(jornadaId, arbitroActual);
       await refresh();
     },
@@ -208,7 +259,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const calificarArbitro = useCallback(
     async (jornadaId: string, puntaje: number, comentario: string) => {
-      if (!arbitroActual) throw new Error('Entrá como árbitro para calificar.');
+      if (!arbitroActual) throw new Error('Iniciá sesión como árbitro para calificar.');
       await dbV3.calificarArbitro(jornadaId, arbitroActual, puntaje, comentario);
       await refresh();
     },
@@ -225,7 +276,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const resetDemo = useCallback(async () => {
     await dbV3.reset();
-    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null }));
+    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null, organizadorId: null }));
     await refresh();
   }, [refresh]);
 
@@ -233,6 +284,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     () => ({
       session,
       arbitros,
+      organizadores,
       jornadas,
       postulaciones,
       asignaciones,
@@ -242,8 +294,10 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       error,
       remoto: isSupabaseConfigured,
       refresh,
-      entrarComoAdmin,
+      login,
+      registrarOrganizador,
       entrarComoArbitro,
+      entrarComoOrganizador,
       salir,
       crearArbitro,
       actualizarArbitro,
@@ -262,6 +316,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     [
       session,
       arbitros,
+      organizadores,
       jornadas,
       postulaciones,
       asignaciones,
@@ -270,8 +325,10 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       listo,
       error,
       refresh,
-      entrarComoAdmin,
+      login,
+      registrarOrganizador,
       entrarComoArbitro,
+      entrarComoOrganizador,
       salir,
       crearArbitro,
       actualizarArbitro,
