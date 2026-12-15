@@ -219,13 +219,3 @@ ion-content::part(scroll) {
   font-weight: 700;
   color: var(--fl-accent);
 }
-
-.demo-ok {
-  font-weight: 600;
-  color: var(--ion-color-success);
-}
-
-.demo-pending {
-  font-weight: 600;
-  color: var(--ion-color-danger);
-}

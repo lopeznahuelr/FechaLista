@@ -7,7 +7,7 @@ export const isSupabaseConfigured = Boolean(url && anonKey);
 
 /**
  * The client is null while the Supabase project is not configured, so the app
- * can run with local demo data without crashing.
+ * can run with local data without crashing.
  */
 export const supabase: SupabaseClient | null = isSupabaseConfigured
   ? createClient(url!, anonKey!, {

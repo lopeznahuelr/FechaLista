@@ -34,8 +34,6 @@ interface V3State {
   refresh: () => Promise<void>;
   login: (usuario: string, clave: string) => Promise<{ ok: boolean; rol?: SesionV3['rol']; error?: string }>;
   registrarOrganizador: (input: NuevoOrganizador) => Promise<OrganizadorCuenta>;
-  entrarComoArbitro: (arbitroId: string) => void;
-  entrarComoOrganizador: (organizadorId: string) => void;
   salir: () => void;
   crearArbitro: (input: NuevoArbitro) => Promise<ArbitroV3>;
   actualizarArbitro: (arbitroId: string, patch: Partial<ArbitroV3>) => Promise<void>;
@@ -49,7 +47,6 @@ interface V3State {
   calificarOrganizador: (jornadaId: string, puntaje: number, comentario: string, autorNombre?: string) => Promise<void>;
   calificarArbitro: (jornadaId: string, puntaje: number, comentario: string) => Promise<void>;
   alternarFijo: (torneo: string, organizador: string, arbitroId: string, nota?: string) => Promise<void>;
-  resetDemo: () => Promise<void>;
 }
 
 const V3Context = createContext<V3State | null>(null);
@@ -156,14 +153,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     },
     [refresh],
   );
-
-  const entrarComoArbitro = useCallback((arbitroId: string) => {
-    setSession(localV3.setSession({ rol: 'arbitro', arbitroId, adminNombre: '', organizadorId: null }));
-  }, []);
-
-  const entrarComoOrganizador = useCallback((organizadorId: string) => {
-    setSession(localV3.setSession({ rol: 'organizador', organizadorId, adminNombre: '', arbitroId: null }));
-  }, []);
 
   const salir = useCallback(() => {
     setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null, organizadorId: null }));
@@ -274,12 +263,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     [refresh],
   );
 
-  const resetDemo = useCallback(async () => {
-    await dbV3.reset();
-    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null, organizadorId: null }));
-    await refresh();
-  }, [refresh]);
-
   const value = useMemo<V3State>(
     () => ({
       session,
@@ -296,8 +279,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       refresh,
       login,
       registrarOrganizador,
-      entrarComoArbitro,
-      entrarComoOrganizador,
       salir,
       crearArbitro,
       actualizarArbitro,
@@ -311,7 +292,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
-      resetDemo,
     }),
     [
       session,
@@ -327,8 +307,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       refresh,
       login,
       registrarOrganizador,
-      entrarComoArbitro,
-      entrarComoOrganizador,
       salir,
       crearArbitro,
       actualizarArbitro,
@@ -342,7 +320,6 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
-      resetDemo,
     ],
   );
 

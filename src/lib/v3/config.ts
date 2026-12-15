@@ -1,4 +1,4 @@
-﻿/** Credenciales de acceso admin (demo/operación inicial). */
+﻿/** Credenciales de acceso admin (operación inicial). */
 export const ADMIN_USUARIO = (import.meta.env.VITE_ADMIN_USUARIO as string | undefined) || 'Administrador';
 export const ADMIN_CLAVE = (import.meta.env.VITE_ADMIN_CLAVE as string | undefined) || 'Admin.@1234';
 

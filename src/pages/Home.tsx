@@ -1,8 +1,9 @@
 ﻿import { Capacitor } from '@capacitor/core';
 import { IonContent, IonPage } from '@ionic/react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
+import { useV3 } from '../context/V3Context';
 import { SOCIAL, WHATSAPP_URL } from '../lib/brand';
 import { openExternal } from '../lib/external';
 import './Home.css';
@@ -56,12 +57,44 @@ const faqs = [
 ];
 
 const Home: React.FC = () => {
+  const { session, arbitros, organizadores, salir } = useV3();
   const [scrolled, setScrolled] = useState(false);
+
+  const nombreSesion = useMemo(() => {
+    if (session.rol === 'admin') return session.adminNombre || 'Administrador';
+    if (session.rol === 'arbitro') {
+      const arbitro = arbitros.find((item) => item.id === session.arbitroId);
+      return arbitro ? `${arbitro.nombre} ${arbitro.apellido}`.trim() : '';
+    }
+    if (session.rol === 'organizador') {
+      return organizadores.find((item) => item.id === session.organizadorId)?.nombre ?? '';
+    }
+    return '';
+  }, [session, arbitros, organizadores]);
+
+  const panel =
+    session.rol === 'admin'
+      ? '/admin'
+      : session.rol === 'arbitro'
+        ? '/arbitro'
+        : session.rol === 'organizador'
+          ? '/organizador'
+          : '/login';
+
+  const cerrarSesion = () => {
+    salir();
+    window.location.assign('/');
+  };
+
+  const irAComoFunciona = () => {
+    document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
 
   // En la app nativa arrancamos directo en login; la web muestra el home público.
   if (Capacitor.isNativePlatform()) {
     return <Navigate to="/login" replace />;
   }
+
   return (
     <IonPage>
       <IonContent fullscreen className="fl-page" scrollEvents onIonScroll={(e) => setScrolled(e.detail.scrollTop > 12)}>
@@ -71,28 +104,71 @@ const Home: React.FC = () => {
               <img src="/images/FechaListaLogo.png" alt="FechaLista" />
             </Link>
             <nav className="home-nav" aria-label="Principal">
-              <a href="#como-funciona">Cómo funciona</a>
-              <Link to="/sponsors">Sponsors</Link>
-              <Link to="/login">Soy árbitro</Link>
-            </nav>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <Link to="/login" className="fl-btn fl-btn--ghost home-header-cta" style={{ display: 'inline-flex' }}>
-                Iniciar sesión
-              </Link>
               <a
-                className="fl-btn fl-btn--primary home-header-cta"
-                style={{ display: 'inline-flex' }}
+                href="#como-funciona"
+                onClick={(e) => {
+                  e.preventDefault();
+                  irAComoFunciona();
+                }}
+              >
+                Cómo funciona
+              </a>
+              <Link to="/publicar">Publicar jornada</Link>
+              <Link to="/sponsors">Sponsors</Link>
+              <a
                 href={WHATSAPP_URL}
                 onClick={(e) => {
                   e.preventDefault();
                   void openExternal(WHATSAPP_URL);
                 }}
               >
-                Necesito un árbitro
+                Contáctanos
               </a>
+            </nav>
+            <div className="home-header-actions">
+              {session.rol ? (
+                <>
+                  <Link to={panel} className="fl-btn fl-btn--ghost home-header-cta">
+                    Mi panel
+                  </Link>
+                  <button type="button" className="fl-btn fl-btn--primary home-header-cta" onClick={cerrarSesion}>
+                    Salir
+                  </button>
+                </>
+              ) : (
+                <Link to="/login" className="fl-btn fl-btn--primary home-header-cta">
+                  Iniciar sesión
+                </Link>
+              )}
             </div>
           </div>
         </header>
+
+        {session.rol ? (
+          <section className="fl-container home-cuenta">
+            <div className="home-cuenta-card">
+              <div>
+                <p className="fl-eyebrow">Sesión iniciada</p>
+                <h2 className="home-cuenta-title">Hola{nombreSesion ? `, ${nombreSesion}` : ''}</h2>
+                <p className="fl-muted">
+                  Estás conectado como{' '}
+                  <strong>
+                    {session.rol === 'admin' ? 'Administrador' : session.rol === 'arbitro' ? 'Árbitro' : 'Organización'}
+                  </strong>
+                  . Desde tu panel podés gestionar todo.
+                </p>
+              </div>
+              <div className="home-cuenta-actions">
+                <Link to={panel} className="fl-btn fl-btn--primary">
+                  Ir a mi panel
+                </Link>
+                <button type="button" className="fl-btn fl-btn--ghost" onClick={cerrarSesion}>
+                  Cerrar sesión
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         <section className="home-hero fl-container">
           <div className="home-hero-copy">
@@ -108,23 +184,10 @@ const Home: React.FC = () => {
               reemplazos y convocatorias de último momento.
             </p>
             <div className="home-actions">
-              <a
-                className="fl-btn fl-btn--primary"
-                href={WHATSAPP_URL}
-                onClick={(e) => {
-                  e.preventDefault();
-                  void openExternal(WHATSAPP_URL);
-                }}
-              >
-                Necesito un árbitro
-              </a>
-              <Link to="/login" className="fl-btn fl-btn--ghost">
-                Quiero ser árbitro
-              </Link>
+              <button type="button" className="fl-btn fl-btn--primary" onClick={irAComoFunciona}>
+                Empezá
+              </button>
             </div>
-            <Link to="/login" className="home-applink">
-              Iniciar sesión / crear cuenta →
-            </Link>
             <p className="home-formats">
               Fútbol 5 · 6 · 7 · 8 · 9 · 11
               <br />
@@ -178,6 +241,11 @@ const Home: React.FC = () => {
                 </article>
               ))}
             </div>
+            <div className="home-actions">
+              <Link to="/publicar" className="fl-btn fl-btn--primary">
+                Publicar una jornada
+              </Link>
+            </div>
           </div>
         </section>
 
@@ -226,9 +294,32 @@ const Home: React.FC = () => {
                   <span>Cada partido suma a tu historial en la red.</span>
                 </div>
               </div>
-              <Link to="/login" className="fl-btn fl-btn--accent">
-                Crear mi perfil de árbitro
+              <Link to="/login?modo=arbitro" className="fl-btn fl-btn--accent">
+                Iniciar sesión o crear mi perfil
               </Link>
+            </div>
+          </div>
+        </section>
+
+        <section className="fl-section">
+          <div className="fl-container">
+            <div className="home-organizador">
+              <div>
+                <p className="fl-eyebrow">Para organizadores</p>
+                <h2 className="fl-title">Publicá una jornada y recibí postulaciones.</h2>
+                <p className="fl-muted">
+                  Cargá la fecha, la cancha y el honorario. Te generamos un código y un link para compartir. Si querés
+                  hacer seguimiento, creá tu cuenta de organización.
+                </p>
+              </div>
+              <div className="home-cuenta-actions">
+                <Link to="/publicar" className="fl-btn fl-btn--primary">
+                  Publicar una jornada
+                </Link>
+                <Link to="/login?modo=organizador" className="fl-btn fl-btn--ghost">
+                  Crear cuenta de organización
+                </Link>
+              </div>
             </div>
           </div>
         </section>
@@ -255,7 +346,17 @@ const Home: React.FC = () => {
               <p className="fl-muted">La red de árbitros más grande del país.</p>
             </div>
             <div className="home-footer-links">
-              <Link to="/login">Iniciar sesión</Link>
+              {session.rol ? (
+                <>
+                  <Link to={panel}>Mi panel</Link>
+                  <button type="button" onClick={cerrarSesion}>
+                    Cerrar sesión
+                  </button>
+                </>
+              ) : (
+                <Link to="/login">Iniciar sesión</Link>
+              )}
+              <Link to="/publicar">Publicar jornada</Link>
               <Link to="/sponsors">Sponsors</Link>
               <a
                 href={WHATSAPP_URL}

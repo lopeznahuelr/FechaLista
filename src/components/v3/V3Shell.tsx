@@ -1,6 +1,6 @@
 ﻿import { IonContent, IonPage } from '@ionic/react';
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { useV3 } from '../../context/V3Context';
 
@@ -22,10 +22,11 @@ const ETIQUETA_ROL: Record<RolShell, string> = {
 
 const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = false }) => {
   const { salir, session, arbitros, organizadores } = useV3();
+  const navigate = useNavigate();
 
   const cerrarSesion = () => {
     salir();
-    window.location.assign('/');
+    navigate('/');
   };
 
   const nombreSesion =
@@ -49,6 +50,7 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
               <img src="/images/FechaListaLogo.png" alt="FechaLista" />
             </Link>
             <nav className="v3-nav" aria-label="Plataforma">
+              <Link to="/">Inicio</Link>
               {rol === 'admin' ? (
                 <>
                   <Link to="/admin">Panel</Link>
@@ -72,6 +74,7 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
                   </Link>
                 </>
               ) : null}
+              {rol === 'publico' ? <Link to="/publicar">Publicar jornada</Link> : null}
               <span className="v3-rol" title={nombreSesion}>
                 {ETIQUETA_ROL[rol]}
                 {nombreSesion && rol !== 'publico' ? ` · ${nombreSesion}` : ''}

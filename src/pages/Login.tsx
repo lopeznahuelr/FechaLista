@@ -1,6 +1,6 @@
 ﻿import { Capacitor } from '@capacitor/core';
-import { useMemo, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import V3Shell from '../components/v3/V3Shell';
 import { useV3 } from '../context/V3Context';
@@ -9,15 +9,18 @@ import { ADMIN_USUARIO } from '../lib/v3/config';
 const Login: React.FC = () => {
   const { session, login, registrarOrganizador, listo, error, remoto } = useV3();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
 
   const [usuario, setUsuario] = useState('');
   const [clave, setClave] = useState('');
   const [problema, setProblema] = useState('');
   const [entrando, setEntrando] = useState(false);
 
-  const [modoOrg, setModoOrg] = useState<'login' | 'registro'>('login');
+  const modo = params.get('modo');
+  const [modoOrg, setModoOrg] = useState<'login' | 'registro'>(modo === 'organizador' ? 'registro' : 'login');
   const [orgNombre, setOrgNombre] = useState('');
   const [orgEmail, setOrgEmail] = useState('');
+  const [orgDni, setOrgDni] = useState('');
   const [orgWhatsapp, setOrgWhatsapp] = useState('');
   const [orgClave, setOrgClave] = useState('');
   const [problemaOrg, setProblemaOrg] = useState('');
@@ -30,10 +33,15 @@ const Login: React.FC = () => {
     return null;
   }, [session.rol]);
 
+  useEffect(() => {
+    if (modo !== 'organizador' && modo !== 'arbitro') return;
+    document.getElementById(modo)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [modo]);
+
   if (listo && destino) return <Navigate to={destino} replace />;
 
-  const onLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onLogin = async (evento: React.FormEvent) => {
+    evento.preventDefault();
     setProblema('');
     setEntrando(true);
     try {
@@ -43,16 +51,18 @@ const Login: React.FC = () => {
         return;
       }
       navigate(res.rol === 'admin' ? '/admin' : res.rol === 'arbitro' ? '/arbitro' : '/organizador');
+    } catch (err) {
+      setProblema(err instanceof Error ? err.message : 'No se pudo iniciar sesión.');
     } finally {
       setEntrando(false);
     }
   };
 
-  const onRegistroOrg = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const onRegistroOrg = async (evento: React.FormEvent) => {
+    evento.preventDefault();
     setProblemaOrg('');
-    if (!orgNombre.trim() || !orgEmail.trim() || !orgClave.trim()) {
-      setProblemaOrg('Completá nombre, email y contraseña.');
+    if (!orgNombre.trim() || !orgEmail.trim() || !orgDni.trim() || !orgClave.trim()) {
+      setProblemaOrg('Completá nombre, email, DNI y contraseña.');
       return;
     }
     if (orgClave.trim().length < 6) {
@@ -64,6 +74,7 @@ const Login: React.FC = () => {
       await registrarOrganizador({
         nombre: orgNombre,
         email: orgEmail,
+        dni: orgDni,
         clave: orgClave,
         whatsapp: orgWhatsapp,
       });
@@ -89,7 +100,7 @@ const Login: React.FC = () => {
           <h1 className="v3-card-title" style={{ marginTop: 8 }}>
             Iniciar sesión
           </h1>
-          <p className="v3-card-sub">Ingresá con tu usuario/email y contraseña. El sistema detecta tu perfil.</p>
+          <p className="v3-card-sub">Ingresá con tu email y contraseña. El sistema detecta tu perfil.</p>
         </div>
       </div>
 
@@ -103,11 +114,11 @@ const Login: React.FC = () => {
           {problema ? <div className="v3-alert v3-alert--error">{problema}</div> : null}
           <form className="v3-stack" onSubmit={onLogin}>
             <label className="v3-field">
-              <span>Usuario o email</span>
+              <span>Email</span>
               <input
                 value={usuario}
-                onChange={(e) => setUsuario(e.target.value)}
-                placeholder="Ej: Administrador o tu@email.com"
+                onChange={(evento) => setUsuario(evento.target.value)}
+                placeholder="tu@email.com"
                 autoComplete="username"
               />
             </label>
@@ -116,7 +127,7 @@ const Login: React.FC = () => {
               <input
                 type="password"
                 value={clave}
-                onChange={(e) => setClave(e.target.value)}
+                onChange={(evento) => setClave(evento.target.value)}
                 placeholder="Tu contraseña"
                 autoComplete="current-password"
               />
@@ -128,36 +139,49 @@ const Login: React.FC = () => {
           <p className="v3-small v3-muted">{remoto ? 'Conectado a la base compartida.' : 'Modo local.'}</p>
         </section>
 
-        <section className="v3-role-card">
+        <section className="v3-role-card" id="organizacion">
           <p className="v3-pill v3-pill--ok">Organización</p>
-          <h2>{modoOrg === 'registro' ? 'Crear cuenta' : 'Soy organizador'}</h2>
+          <h2>{modoOrg === 'registro' ? 'Crear cuenta' : 'Organización'}</h2>
           <p>
             {modoOrg === 'registro'
-              ? 'Creá tu cuenta para cargar jornadas y hacer seguimiento.'
-              : 'Creá una cuenta para publicar jornadas, o iniciá sesión si ya tenés una.'}
+              ? 'Creá tu cuenta para cargar jornadas y hacer seguimiento de postulantes.'
+              : 'Publicá jornadas con o sin cuenta. La cuenta te sirve para seguir todo desde tu panel.'}
           </p>
           {problemaOrg ? <div className="v3-alert v3-alert--error">{problemaOrg}</div> : null}
           {modoOrg === 'registro' ? (
             <form className="v3-stack" onSubmit={onRegistroOrg}>
               <label className="v3-field">
                 <span>Nombre de la organización / torneo *</span>
-                <input value={orgNombre} onChange={(e) => setOrgNombre(e.target.value)} placeholder="Ej: Ciao Futsal" />
+                <input
+                  value={orgNombre}
+                  onChange={(evento) => setOrgNombre(evento.target.value)}
+                  placeholder="Ej: Ciao Futsal"
+                />
               </label>
               <label className="v3-field">
                 <span>Email (tu usuario) *</span>
                 <input
                   type="email"
                   value={orgEmail}
-                  onChange={(e) => setOrgEmail(e.target.value)}
+                  onChange={(evento) => setOrgEmail(evento.target.value)}
                   placeholder="organizacion@email.com"
                   autoComplete="email"
+                />
+              </label>
+              <label className="v3-field">
+                <span>DNI *</span>
+                <input
+                  value={orgDni}
+                  onChange={(evento) => setOrgDni(evento.target.value)}
+                  placeholder="Sin puntos"
+                  inputMode="numeric"
                 />
               </label>
               <label className="v3-field">
                 <span>WhatsApp (opcional)</span>
                 <input
                   value={orgWhatsapp}
-                  onChange={(e) => setOrgWhatsapp(e.target.value)}
+                  onChange={(evento) => setOrgWhatsapp(evento.target.value)}
                   placeholder="+54 9 11 ..."
                 />
               </label>
@@ -166,7 +190,7 @@ const Login: React.FC = () => {
                 <input
                   type="password"
                   value={orgClave}
-                  onChange={(e) => setOrgClave(e.target.value)}
+                  onChange={(evento) => setOrgClave(evento.target.value)}
                   placeholder="Mínimo 6 caracteres"
                   autoComplete="new-password"
                 />
@@ -187,12 +211,12 @@ const Login: React.FC = () => {
               >
                 Crear cuenta de organización
               </button>
-              <p className="v3-small v3-muted">Si ya tenés cuenta, iniciá sesión en el panel de la izquierda.</p>
+              <p className="v3-small v3-muted">Si ya tenés cuenta, iniciá sesión en “Mi cuenta”.</p>
             </div>
           )}
         </section>
 
-        <section className="v3-role-card">
+        <section className="v3-role-card" id="arbitro">
           <p className="v3-pill v3-pill--wait">Árbitro</p>
           <h2>Soy árbitro</h2>
           <p>

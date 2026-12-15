@@ -1,12 +1,4 @@
 ﻿import {
-  ARBITROS_V3_DEMO,
-  ASIGNACIONES_V3_DEMO,
-  CALIFICACIONES_V3_DEMO,
-  FIJOS_V3_DEMO,
-  JORNADAS_V3_DEMO,
-  POSTULACIONES_V3_DEMO,
-} from './seed';
-import {
   generarCodigo,
   type ArbitroV3,
   type AsignacionV3,
@@ -36,26 +28,11 @@ interface Db {
   fijos: Fijo[];
 }
 
+type Cuenta = { tipo: 'arbitro' | 'organizador'; id: string };
+
 function nuevoId(prefijo: string): string {
   const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2, 12);
   return `${prefijo}-${random}`;
-}
-
-function clonar<T>(valor: T): T {
-  return JSON.parse(JSON.stringify(valor)) as T;
-}
-
-function seedDb(): Db {
-  // Conservado para referencia/manual: carga datos de ejemplo.
-  return {
-    arbitros: clonar(ARBITROS_V3_DEMO),
-    organizadores: [],
-    jornadas: clonar(JORNADAS_V3_DEMO),
-    postulaciones: clonar(POSTULACIONES_V3_DEMO),
-    asignaciones: clonar(ASIGNACIONES_V3_DEMO),
-    calificaciones: clonar(CALIFICACIONES_V3_DEMO),
-    fijos: clonar(FIJOS_V3_DEMO),
-  };
 }
 
 function dbVacia(): Db {
@@ -75,6 +52,7 @@ function normalizarArbitro(arbitro: Partial<ArbitroV3> & { id: string; nombre: s
     apellido: '',
     whatsapp: '',
     email: '',
+    dni: '',
     clave: arbitro.clave ?? '',
     zona: '',
     zonasCobertura: [],
@@ -88,6 +66,19 @@ function normalizarArbitro(arbitro: Partial<ArbitroV3> & { id: string; nombre: s
     createdAt: new Date().toISOString(),
     ...arbitro,
   } as ArbitroV3;
+}
+
+function normalizarOrganizador(
+  organizador: Partial<OrganizadorCuenta> & { id: string; nombre: string },
+): OrganizadorCuenta {
+  return {
+    email: '',
+    dni: '',
+    clave: '',
+    whatsapp: '',
+    createdAt: new Date().toISOString(),
+    ...organizador,
+  } as OrganizadorCuenta;
 }
 
 function normalizarJornada(jornada: Jornada): Jornada {
@@ -105,7 +96,7 @@ function readDb(): Db {
     const parsed = JSON.parse(raw) as Partial<Db>;
     return {
       arbitros: (parsed.arbitros ?? []).map((a) => normalizarArbitro(a as ArbitroV3)),
-      organizadores: parsed.organizadores ?? [],
+      organizadores: (parsed.organizadores ?? []).map((o) => normalizarOrganizador(o as OrganizadorCuenta)),
       jornadas: (parsed.jornadas ?? []).map((j) => normalizarJornada(j as Jornada)),
       postulaciones: parsed.postulaciones ?? [],
       asignaciones: parsed.asignaciones ?? [],
@@ -153,6 +144,34 @@ function buscarJornada(db: Db, jornadaId: string): Jornada {
   return jornada;
 }
 
+function validarEmailUnico(db: Db, email: string, excepto?: Cuenta): void {
+  const normalizado = email.trim().toLowerCase();
+  if (!normalizado) throw new Error('El email es obligatorio.');
+  const repetido =
+    db.arbitros.some(
+      (item) =>
+        item.email.trim().toLowerCase() === normalizado && !(excepto?.tipo === 'arbitro' && item.id === excepto.id),
+    ) ||
+    db.organizadores.some(
+      (item) =>
+        item.email.trim().toLowerCase() === normalizado && !(excepto?.tipo === 'organizador' && item.id === excepto.id),
+    );
+  if (repetido) throw new Error('Ya existe una cuenta con ese email.');
+}
+
+function validarDniUnico(db: Db, dni: string, excepto?: Cuenta): void {
+  const normalizado = dni.trim();
+  if (!normalizado) throw new Error('El DNI es obligatorio.');
+  const repetido =
+    db.arbitros.some(
+      (item) => item.dni.trim() === normalizado && !(excepto?.tipo === 'arbitro' && item.id === excepto.id),
+    ) ||
+    db.organizadores.some(
+      (item) => item.dni.trim() === normalizado && !(excepto?.tipo === 'organizador' && item.id === excepto.id),
+    );
+  if (repetido) throw new Error('Ya existe una cuenta con ese DNI.');
+}
+
 export const localV3 = {
   getSession(): SesionV3 {
     return leerSesion();
@@ -169,13 +188,14 @@ export const localV3 = {
   async crearArbitro(input: NuevoArbitro): Promise<ArbitroV3> {
     const db = readDb();
     const email = input.email.trim().toLowerCase();
-    if (email && db.arbitros.some((a) => a.email.trim().toLowerCase() === email)) {
-      throw new Error('Ya existe un perfil con ese email.');
-    }
+    const dni = input.dni.trim();
+    validarEmailUnico(db, email);
+    validarDniUnico(db, dni);
     const arbitro: ArbitroV3 = {
       ...input,
       id: nuevoId('arb'),
       email,
+      dni,
       clave: input.clave ?? '',
       estado: input.estado ?? 'pendiente',
       createdAt: new Date().toISOString(),
@@ -187,8 +207,14 @@ export const localV3 = {
 
   async actualizarArbitro(arbitroId: string, patch: Partial<ArbitroV3>): Promise<void> {
     const db = readDb();
+    const actual = db.arbitros.find((arbitro) => arbitro.id === arbitroId);
+    if (!actual) throw new Error('El árbitro no existe.');
+    const email = patch.email !== undefined ? patch.email.trim().toLowerCase() : actual.email;
+    const dni = patch.dni !== undefined ? patch.dni.trim() : actual.dni;
+    validarEmailUnico(db, email, { tipo: 'arbitro', id: arbitroId });
+    validarDniUnico(db, dni, { tipo: 'arbitro', id: arbitroId });
     db.arbitros = db.arbitros.map((arbitro) =>
-      arbitro.id === arbitroId ? { ...arbitro, ...patch, id: arbitro.id } : arbitro,
+      arbitro.id === arbitroId ? { ...arbitro, ...patch, id: arbitro.id, email, dni } : arbitro,
     );
     writeDb(db);
   },
@@ -204,14 +230,14 @@ export const localV3 = {
   async crearOrganizador(input: NuevoOrganizador): Promise<OrganizadorCuenta> {
     const db = readDb();
     const email = input.email.trim().toLowerCase();
-    if (!email) throw new Error('El email es obligatorio.');
-    if (db.organizadores.some((o) => o.email.trim().toLowerCase() === email)) {
-      throw new Error('Ya existe una cuenta de organización con ese email.');
-    }
+    const dni = input.dni.trim();
+    validarEmailUnico(db, email);
+    validarDniUnico(db, dni);
     const organizador: OrganizadorCuenta = {
       id: nuevoId('org'),
       nombre: input.nombre.trim(),
       email,
+      dni,
       clave: input.clave,
       whatsapp: input.whatsapp?.trim() ?? '',
       createdAt: new Date().toISOString(),
@@ -437,9 +463,5 @@ export const localV3 = {
   async reset(): Promise<void> {
     localStorage.setItem(DB_KEY, JSON.stringify(dbVacia()));
     localStorage.removeItem(SESSION_KEY);
-  },
-
-  async cargarDemo(): Promise<void> {
-    localStorage.setItem(DB_KEY, JSON.stringify(seedDb()));
   },
 };

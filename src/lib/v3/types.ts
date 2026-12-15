@@ -22,6 +22,7 @@ export interface ArbitroV3 {
   apellido: string;
   whatsapp: string;
   email: string;
+  dni: string;
   clave: string;
   zona: string;
   zonasCobertura: string[];
@@ -39,6 +40,7 @@ export interface OrganizadorCuenta {
   id: string;
   nombre: string;
   email: string;
+  dni: string;
   clave: string;
   whatsapp: string;
   createdAt: string;

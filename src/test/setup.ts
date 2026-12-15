@@ -22,11 +22,50 @@ class MemoryStorage implements Storage {
   }
 }
 
-const storage = new MemoryStorage();
-(globalThis as any).localStorage = storage;
-(globalThis as any).window = globalThis;
-(globalThis as any).document = { addEventListener() {}, removeEventListener() {}, visibilityState: 'visible' };
+const tieneDom = typeof (globalThis as any).document?.createElement === 'function';
+
+if (!tieneDom) {
+  const storage = new MemoryStorage();
+  (globalThis as any).localStorage = storage;
+  (globalThis as any).window = globalThis;
+  (globalThis as any).location = {
+    search: '',
+    hash: '',
+    pathname: '/',
+    href: 'http://localhost/',
+    origin: 'http://localhost',
+    assign() {},
+    replace() {},
+  };
+  (globalThis as any).document = {
+    addEventListener() {},
+    removeEventListener() {},
+    visibilityState: 'visible',
+    querySelectorAll: () => [],
+    documentElement: {
+      classList: { add() {}, remove() {}, contains: () => false },
+      getAttribute: () => null,
+      setAttribute() {},
+      removeAttribute() {},
+    },
+    head: { appendChild() {} },
+  };
+}
+
+// Ionic consulta matchMedia al inicializarse; jsdom no lo implementa.
+if (typeof (globalThis as any).window?.matchMedia !== 'function') {
+  (globalThis as any).window.matchMedia = () => ({
+    matches: false,
+    media: '',
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent: () => false,
+  });
+}
 
 beforeEach(() => {
-  storage.clear();
+  localStorage.clear();
 });

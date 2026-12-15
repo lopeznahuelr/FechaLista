@@ -29,29 +29,7 @@ grant select, insert, update on public.v3_organizadores to anon, authenticated;
 grant select, insert, update on public.v3_arbitros, public.v3_jornadas, public.v3_postulaciones,
   public.v3_asignaciones, public.v3_calificaciones, public.v3_fijos to anon, authenticated;
 
--- Reset limpio (sin datos de demo)
-create or replace function public.v3_reset()
-returns void
-language plpgsql
-security definer
-set search_path = public
-as $$
-begin
-  delete from public.v3_calificaciones;
-  delete from public.v3_asignaciones;
-  delete from public.v3_postulaciones;
-  delete from public.v3_fijos;
-  delete from public.v3_jornadas;
-  delete from public.v3_organizadores;
-  delete from public.v3_arbitros;
-end;
-$$;
-
-grant execute on function public.v3_reset() to anon, authenticated;
-
--- Dejar la base vacía para arrancar desde cero
-select public.v3_reset();
--- AÑADIR al final de migration-unificar.sql: endurecer postulación (solo árbitros aprobados)
+-- Postulación: solo árbitros aprobados.
 create or replace function public.v3_postularse(
   p_jornada uuid,
   p_arbitro uuid,

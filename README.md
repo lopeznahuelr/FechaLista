@@ -1,11 +1,11 @@
-# FechaLista POC
+# FechaLista
 
-Validación mobile-first del ciclo de asignación de FechaLista 2.0:
-publicar → postularse → elegir → **confirmar**.
+Sistema único de FechaLista: home público, login por rol, panel de administración,
+panel de árbitros y publicación pública de jornadas.
 
 - Web: Ionic React + Vite
 - Android / iOS: Capacitor
-- Backend previsto: Supabase (auth anónima, Postgres, RLS, RPC)
+- Backend: Supabase (Postgres, RLS y RPC)
 
 ## Desarrollo
 
@@ -16,116 +16,100 @@ npm run dev
 
 Abrir `http://localhost:5173`.
 
+## Roles
+
+| Rol | Acceso |
+| --- | --- |
+| Administrador | Usuario y contraseña fijos de esta etapa (ver `src/lib/v3/config.ts`) |
+| Organización | Se registra desde `/login?modo=organizador` |
+| Árbitro | Crea su perfil en `/arbitro/perfil?nuevo=1` y queda pendiente hasta que un administrador lo aprueba |
+
+El login detecta el rol automáticamente a partir del email y la contraseña.
+
 ## Rutas
 
 | Ruta | Pantalla |
 | --- | --- |
-| `/` | Landing |
-| `/ingresar` | Selector de rol (organizador / árbitro) |
-| `/organizador` | Panel del organizador |
-| `/organizador/partido/:id` | Detalle y postulantes |
+| `/` | Home público (blog, sponsors y llamados a la acción) |
+| `/login` | Ingreso y registros |
+| `/publicar` | Publicar una jornada sin cuenta (genera código y link) |
+| `/j/:codigo` | Jornada pública |
+| `/admin` | Jornadas (administrador) |
+| `/admin/arbitros` | Revisión de árbitros |
+| `/admin/jornada/:id` | Detalle de una jornada |
 | `/arbitro` | Panel del árbitro |
-| `/registro` | Wizard de alta de árbitro |
-| `/demo` | Panel de demo (contadores + reset) |
+| `/arbitro/perfil` | Perfil del árbitro |
+| `/organizador` | Panel de la organización |
+| `/organizador/nueva` | Publicar una jornada desde la cuenta |
+| `/sponsors` | Sponsors |
+
+Las rutas antiguas (`/v3`, `/demo`, `/ingresar`, `/registro`) redirigen al sistema
+actual.
 
 ## Datos
 
-Sin `.env`, la app usa datos de demo en `localStorage` (6 árbitros ficticios,
-2 partidos, 3 postulaciones). El botón **Reiniciar datos** del panel `/demo`
-vuelve al estado inicial. Cada dispositivo tiene su propia copia: sirve para
-probar el flujo completo en uno solo.
+Sin `.env`, la app funciona 100 % en `localStorage` (útil para desarrollo y
+tests). Con Supabase configurado, web y Android comparten la misma base.
 
-Con `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, la app usa el proyecto de
-Supabase y **web y Android comparten los mismos datos**:
+1. Crear el proyecto en Supabase.
+2. SQL Editor → ejecutar `supabase/schema-v3.sql` (proyecto nuevo) o las
+   migraciones pendientes en `supabase/` (base existente).
+3. Copiar Project URL y anon key a `.env`:
 
-1. Crear el proyecto free `fechalista-poc` (región São Paulo).
-2. Authentication → Providers → habilitar **Anonymous sign-ins**.
-3. SQL Editor → ejecutar `supabase/schema.sql` y después `supabase/seed.sql`.
-4. Copiar Project URL y anon key a `.env`.
-5. `npm run build` y `npx cap sync android` (las variables se inlinean en el
-   build).
+   ```env
+   VITE_SUPABASE_URL=https://<proyecto>.supabase.co
+   VITE_SUPABASE_ANON_KEY=<anon-key>
+   ```
 
-Cada dispositivo abre una sesión anónima propia. El organizador publica con su
-usuario y el árbitro crea su perfil con el wizard (o con **Entrar con perfil de
-demo**). La lista de partidos y los contadores se refrescan cada 3 segundos.
+4. `npm run build` y `npx cap sync android` para que las variables queden
+   incluidas en el build nativo.
 
-**Reiniciar demo** en Supabase restaura los dos partidos de ejemplo y borra las
-postulaciones y confirmaciones compartidas; los perfiles de árbitro se
-conservan. Para volver a cero también los perfiles, borrá las filas de
-`perfiles`, `perfiles_privados` y `usuarios_roles` desde el Table Editor.
+### Migración para una base existente
 
-### Deploy web (Netlify)
+Si la base ya tenía las tablas `v3_*`, ejecutar en el SQL Editor:
 
-El repo ya incluye `netlify.toml` y `public/_redirects` para que las rutas de
-React Router funcionen al refrescar.
+```text
+supabase/migration-unificar.sql   (si todavía no se aplicó)
+supabase/migration-dni.sql        (DNI, email obligatorio y publicación de jornadas)
+```
 
-1. Netlify → **Add new site** → importar esta carpeta/repo.
-2. Build command `npm run build`, publish directory `dist`.
-3. Site configuration → Environment variables: cargar
-   `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` (se inlinean en el build).
-4. Deploy. Sin esas variables el sitio queda en modo local por visitante y no
-   comparte datos entre web y Android.
+La app no puede ejecutar SQL por su cuenta: la migración se aplica desde el
+panel de Supabase.
 
-### Preparar la demo cruzada
+## Seguridad
 
-Antes de la llamada, para arrancar sin datos de prueba:
-
-1. SQL Editor → ejecutar `supabase/limpiar-demo.sql` (borra perfiles,
-   postulaciones y confirmaciones de prueba y deja los dos partidos publicados).
-2. Abrir `/demo` en la web y en el Android y verificar que digan
-   **Supabase · sesión anónima** y los mismos contadores.
-
-En cada dispositivo:
-
-1. Web: abrir `/ingresar` y entrar como **organizador**.
-2. Android: abrir `/ingresar`, tocar **Entrar con perfil de demo** (crea un
-   perfil ficticio para ese dispositivo) y postularse al partido.
-3. Web: abrir el partido, elegir al árbitro y mostrarlo como **Árbitro elegido**.
-4. Android: tocar **Confirmar asistencia**; en la web, a los 3 segundos, la
-   fecha pasa a **Confirmada**.
-
-**Reiniciar demo** en `/demo` repite desde cero el ciclo de partidos sin borrar
-los perfiles de los dispositivos.
+Esta etapa es una POC: las contraseñas se guardan en claro y las políticas RLS
+son abiertas para `anon`. No usar con datos reales hasta reemplazar el login por
+Supabase Auth y cerrar las políticas por rol.
 
 ## Calidad
 
 ```powershell
 npm run lint          # TypeScript + ESLint + Prettier
-npm run test:unit     # Vitest (store local + adaptador Supabase mockeado)
-npm run test:e2e      # Playwright: landing, demo, wizard y ciclo elegir → confirmar
+npm run test:unit     # Vitest
+npm run test:e2e      # Playwright
 npm run build         # build de producción
 ```
 
-Los e2e usan el servidor de Vite en `http://localhost:5174` (lo levantan solos
-si no está corriendo), un viewport Pixel 7 y `--mode test`, que carga
-`.env.test` y fuerza los datos locales. Así las pruebas no dependen del
-proyecto de Supabase aunque exista un `.env` con credenciales.
+Los e2e levantan Vite en `http://localhost:5174` con `--mode test`, que carga
+`.env.test` y fuerza los datos locales.
 
 ## Android
 
-Guía paso a paso (emulador, APK, teléfono físico y problemas comunes):
-`docs/GUIA-DEMO.md`.
-
-Compilar web + APK en un solo comando:
+Compilar web + APK:
 
 ```powershell
 npm run build:android
 ```
 
-Abrir el emulador Pixel 7, instalar el APK y lanzar la app:
+El APK queda en `android/app/build/outputs/apk/debug/app-debug.apk` y se copia a
+`release/FechaLista-demo.apk`.
 
-```powershell
-.\scripts\android-demo.cmd
-```
+Requisitos de esta máquina:
 
-El APK queda en `android/app/build/outputs/apk/debug/app-debug.apk` y también
-se copia a `release/FechaLista-demo.apk` para pasarlo a un teléfono.
-
-Requisitos ya instalados en esta máquina:
-
-- Android SDK en `C:\Android\Sdk` (`ANDROID_HOME` y `ANDROID_SDK_ROOT` a nivel usuario)
-- JDK 21 en `C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot` (`JAVA_HOME` a nivel usuario)
-- AVD `Pixel_7_API_36` (Android 36, Google APIs, x86_64) con aceleración WHPX
+- Android SDK en `C:\Android\Sdk`
+- JDK 21 en `C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot`
+- AVD `Pixel_7_API_36`
 
 ```powershell
 npm run build
@@ -133,27 +117,14 @@ npx cap sync android
 npx cap open android
 ```
 
-Si `gradlew.bat` no encuentra Java, la ruta está fijada en
-`android/gradle.properties` (`org.gradle.java.installations.paths`).
-
-APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-Abrir el emulador de la demo:
+Abrir el emulador, instalar y lanzar:
 
 ```powershell
-& "C:\Android\Sdk\emulator\emulator.exe" -avd Pixel_7_API_36
+.\scripts\android-demo.cmd
 ```
 
-Instalar y abrir en el emulador:
-
-```powershell
-adb install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb shell am start -n com.fechalista.poc/.MainActivity
-```
-
-Para un teléfono físico, activar **Depuración USB**, conectarlo y correr el
-mismo `adb install -r`, o pasarle el archivo `app-debug.apk` y habilitar
-“Instalar apps desconocidas”.
+Para un teléfono físico, activar **Depuración USB** y ejecutar
+`adb install -r android/app/build/outputs/apk/debug/app-debug.apk`.
 
 ## iOS
 
@@ -167,16 +138,14 @@ npx cap open ios
 
 ```
 src/
-  components/    AppShell, PlaceholderPage
-  context/       AppContext (sesión + acciones)
-  lib/           tipos, datos demo, store local, adaptador Supabase
-  pages/         landing, paneles, registro, demo
-  theme/         tokens y estilos
-supabase/        schema.sql, seed.sql, limpiar-demo.sql
-e2e/             pruebas Playwright del flujo completo
-scripts/         android-demo.cmd (emulador + APK)
-android/         proyecto nativo
-ios/             proyecto nativo
-docs/PROPUESTA.md
-docs/GUIA-DEMO.md
+  components/v3/   shell, UI y formularios compartidos
+  context/         sesión + datos (V3Context)
+  lib/v3/          tipos, reglas locales y adaptador Supabase
+  pages/           home, login, sponsors y pantallas de la plataforma
+  theme/           tokens y estilos
+supabase/          esquema y migraciones
+e2e/               pruebas Playwright
+scripts/           android-demo.cmd (emulador + APK)
+android/           proyecto nativo
+ios/               proyecto nativo
 ```

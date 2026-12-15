@@ -17,6 +17,7 @@ interface FormPerfil {
   apellido: string;
   whatsapp: string;
   email: string;
+  dni: string;
   clave: string;
   zona: string;
   zonasCobertura: string[];
@@ -35,12 +36,14 @@ const ArbitroPerfil: React.FC = () => {
 
   const esNuevo = params.get('nuevo') === '1';
   const arbitro = arbitros.find((item) => item.id === session.arbitroId);
+  const rolShell = esNuevo && session.rol !== 'arbitro' ? 'publico' : 'arbitro';
 
   const [form, setForm] = useState<FormPerfil>(() => ({
     nombre: arbitro?.nombre ?? '',
     apellido: arbitro?.apellido ?? '',
     whatsapp: arbitro?.whatsapp ?? '',
     email: arbitro?.email ?? '',
+    dni: arbitro?.dni ?? '',
     clave: '',
     zona: arbitro?.zona ?? 'CABA',
     zonasCobertura: arbitro?.zonasCobertura ?? [],
@@ -57,7 +60,7 @@ const ArbitroPerfil: React.FC = () => {
 
   if (!listo) {
     return (
-      <V3Shell rol="arbitro">
+      <V3Shell rol={rolShell}>
         <div className="v3-card">Cargando perfil…</div>
       </V3Shell>
     );
@@ -87,6 +90,10 @@ const ArbitroPerfil: React.FC = () => {
       setProblema('El email es obligatorio (lo vas a usar para iniciar sesión).');
       return;
     }
+    if (!form.dni.trim()) {
+      setProblema('El DNI es obligatorio.');
+      return;
+    }
     if (esNuevo && form.clave.trim().length < 6) {
       setProblema('La contraseña debe tener al menos 6 caracteres.');
       return;
@@ -105,6 +112,7 @@ const ArbitroPerfil: React.FC = () => {
       apellido: form.apellido.trim(),
       whatsapp: form.whatsapp.trim(),
       email: form.email.trim(),
+      dni: form.dni.trim(),
       zona: form.zona,
       zonasCobertura: form.zonasCobertura.length ? form.zonasCobertura : [form.zona],
       modalidades: form.modalidades,
@@ -134,9 +142,9 @@ const ArbitroPerfil: React.FC = () => {
   };
 
   return (
-    <V3Shell rol="arbitro">
-      <Link to={esNuevo ? '/' : '/arbitro'} className="v3-link">
-        ← Volver
+    <V3Shell rol={rolShell}>
+      <Link to={esNuevo ? '/login' : '/arbitro'} className="v3-link">
+        ← {esNuevo ? 'Volver al inicio de sesión' : 'Volver a mis jornadas'}
       </Link>
 
       <div className="v3-actions v3-mt">
@@ -182,6 +190,15 @@ const ArbitroPerfil: React.FC = () => {
                 value={form.email}
                 onChange={(evento) => cambiar('email', evento.target.value)}
                 autoComplete="email"
+              />
+            </label>
+            <label className="v3-field">
+              <span>DNI *</span>
+              <input
+                value={form.dni}
+                onChange={(evento) => cambiar('dni', evento.target.value)}
+                placeholder="Sin puntos"
+                inputMode="numeric"
               />
             </label>
             <label className="v3-field">

@@ -2,7 +2,6 @@
 import { IonReactRouter } from '@ionic/react-router';
 import { Navigate, Route } from 'react-router-dom';
 
-import { AppProvider } from './context/AppContext';
 import { V3Provider } from './context/V3Context';
 import Home from './pages/Home';
 import Login from './pages/Login';
@@ -15,7 +14,7 @@ import ArbitroHome from './pages/v3/ArbitroHome';
 import ArbitroPerfil from './pages/v3/ArbitroPerfil';
 import JornadaPublica from './pages/v3/JornadaPublica';
 import OrganizadorHome from './pages/v3/OrganizadorHome';
-import OrganizadorNueva from './pages/v3/OrganizadorNueva';
+import PublicarJornada from './pages/v3/PublicarJornada';
 
 import '@ionic/react/css/core.css';
 import '@ionic/react/css/normalize.css';
@@ -30,48 +29,46 @@ import '@ionic/react/css/display.css';
 
 import './theme/variables.css';
 import './theme/fechalista.css';
-import './theme/app.css';
 import './theme/v3.css';
 
 setupIonicReact({ mode: 'md' });
 
 const App: React.FC = () => (
   <IonApp>
-    <AppProvider>
-      <V3Provider>
-        <IonReactRouter>
-          <IonRouterOutlet>
-            <Route path="/" element={<Home />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/sponsors" element={<Sponsors />} />
+    <V3Provider>
+      <IonReactRouter>
+        <IonRouterOutlet>
+          <Route path="/" element={<Home />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/sponsors" element={<Sponsors />} />
+          <Route path="/publicar" element={<PublicarJornada />} />
 
-            <Route path="/admin" element={<AdminJornadas />} />
-            <Route path="/admin/nueva" element={<AdminJornadaNueva />} />
-            <Route path="/admin/jornada/:id" element={<AdminJornadaDetalle />} />
-            <Route path="/admin/arbitros" element={<AdminArbitros />} />
+          <Route path="/admin" element={<AdminJornadas />} />
+          <Route path="/admin/nueva" element={<AdminJornadaNueva />} />
+          <Route path="/admin/jornada/:id" element={<AdminJornadaDetalle />} />
+          <Route path="/admin/arbitros" element={<AdminArbitros />} />
 
-            <Route path="/arbitro" element={<ArbitroHome />} />
-            <Route path="/arbitro/perfil" element={<ArbitroPerfil />} />
+          <Route path="/arbitro" element={<ArbitroHome />} />
+          <Route path="/arbitro/perfil" element={<ArbitroPerfil />} />
 
-            <Route path="/organizador" element={<OrganizadorHome />} />
-            <Route path="/organizador/nueva" element={<OrganizadorNueva />} />
+          <Route path="/organizador" element={<OrganizadorHome />} />
+          <Route path="/organizador/nueva" element={<PublicarJornada />} />
 
-            <Route path="/j/:codigo" element={<JornadaPublica />} />
+          <Route path="/j/:codigo" element={<JornadaPublica />} />
 
-            {/* Rutas anteriores -> sistema unificado */}
-            <Route path="/v3/*" element={<Navigate to="/" replace />} />
-            <Route path="/v3" element={<Navigate to="/" replace />} />
-            <Route path="/demo" element={<Navigate to="/" replace />} />
-            <Route path="/ingresar" element={<Navigate to="/login" replace />} />
-            <Route path="/registro" element={<Navigate to="/arbitro/perfil?nuevo=1" replace />} />
-            <Route path="/organizador/partido/:id" element={<Navigate to="/organizador" replace />} />
-            <Route path="/necesito-arbitro" element={<Navigate to="/" replace />} />
+          {/* Rutas anteriores -> sistema unificado */}
+          <Route path="/v3/*" element={<Navigate to="/" replace />} />
+          <Route path="/v3" element={<Navigate to="/" replace />} />
+          <Route path="/demo" element={<Navigate to="/" replace />} />
+          <Route path="/ingresar" element={<Navigate to="/login" replace />} />
+          <Route path="/registro" element={<Navigate to="/login?modo=arbitro" replace />} />
+          <Route path="/necesito-arbitro" element={<Navigate to="/publicar" replace />} />
+          <Route path="/organizador/partido/:id" element={<Navigate to="/organizador" replace />} />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </IonRouterOutlet>
-        </IonReactRouter>
-      </V3Provider>
-    </AppProvider>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </IonRouterOutlet>
+      </IonReactRouter>
+    </V3Provider>
   </IonApp>
 );
 

@@ -317,6 +317,18 @@ const AdminJornadaDetalle: React.FC = () => {
                 Elegí una postulación para avanzar. La jornada queda en “Árbitro elegido” hasta que confirme.
               </Vacio>
             )}
+            {!asignacion && (jornada.estado === 'publicada' || jornada.estado === 'asignada') ? (
+              <div className="v3-stack v3-mt">
+                <button
+                  type="button"
+                  className="v3-btn v3-btn--ghost"
+                  onClick={() => void cerrar('cancelada')}
+                  disabled={ocupado}
+                >
+                  Cancelar jornada
+                </button>
+              </div>
+            ) : null}
           </section>
 
           <section className="v3-card">
