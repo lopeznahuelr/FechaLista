@@ -55,6 +55,7 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
                 <>
                   <Link to="/admin">Panel</Link>
                   <Link to="/admin/arbitros">Árbitros</Link>
+                  <Link to="/admin/torneos">Torneos</Link>
                   <Link to="/admin/nueva" className="v3-nav-cta">
                     + Nueva jornada
                   </Link>

@@ -50,6 +50,33 @@ create table if not exists public.v3_organizadores (
 );
 
 -- ---------------------------------------------------------------------------
+-- Torneos (catálogo administrado desde el panel)
+-- ---------------------------------------------------------------------------
+create table if not exists public.v3_torneos (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null unique,
+  created_at timestamptz not null default now()
+);
+
+insert into public.v3_torneos (nombre) values
+  ('La Organización'),
+  ('Liga Castrol'),
+  ('Exa Torneos'),
+  ('Bonsaí Fútbol'),
+  ('Copa de las Estrellas'),
+  ('Super League'),
+  ('La Tropa Torneos'),
+  ('Ciao Futsal'),
+  ('9 de Área'),
+  ('Panta League'),
+  ('Inter School Liniers'),
+  ('AM Kappa'),
+  ('Copa Amistad'),
+  ('Desafío Olimpia'),
+  ('Torneo Almafuerte')
+on conflict (nombre) do nothing;
+
+-- ---------------------------------------------------------------------------
 -- Jornadas (propuestas con N partidos)
 -- ---------------------------------------------------------------------------
 create table if not exists public.v3_jornadas (
@@ -493,6 +520,7 @@ $$;
 -- ---------------------------------------------------------------------------
 alter table public.v3_arbitros enable row level security;
 alter table public.v3_organizadores enable row level security;
+alter table public.v3_torneos enable row level security;
 alter table public.v3_jornadas enable row level security;
 alter table public.v3_postulaciones enable row level security;
 alter table public.v3_asignaciones enable row level security;
@@ -522,6 +550,14 @@ create policy v3_organizadores_insert on public.v3_organizadores
 drop policy if exists v3_organizadores_update on public.v3_organizadores;
 create policy v3_organizadores_update on public.v3_organizadores
   for update to anon, authenticated using (true) with check (true);
+
+drop policy if exists v3_torneos_select on public.v3_torneos;
+create policy v3_torneos_select on public.v3_torneos
+  for select to anon, authenticated using (true);
+
+drop policy if exists v3_torneos_insert on public.v3_torneos;
+create policy v3_torneos_insert on public.v3_torneos
+  for insert to anon, authenticated with check (true);
 
 drop policy if exists v3_jornadas_select on public.v3_jornadas;
 create policy v3_jornadas_select on public.v3_jornadas
@@ -558,6 +594,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.v3_arbitros, public.v3_organizadores, public.v3_jornadas, public.v3_postulaciones,
   public.v3_asignaciones, public.v3_calificaciones, public.v3_fijos to anon, authenticated;
 grant insert, update on public.v3_arbitros, public.v3_organizadores, public.v3_jornadas to anon, authenticated;
+grant select, insert on public.v3_torneos to anon, authenticated;
 
 grant execute on function public.v3_postularse(uuid, uuid, text) to anon, authenticated;
 grant execute on function public.v3_elegir(uuid, uuid) to anon, authenticated;

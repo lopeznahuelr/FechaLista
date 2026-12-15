@@ -10,6 +10,7 @@ import AdminArbitros from './pages/v3/AdminArbitros';
 import AdminJornadaDetalle from './pages/v3/AdminJornadaDetalle';
 import AdminJornadaNueva from './pages/v3/AdminJornadaNueva';
 import AdminJornadas from './pages/v3/AdminJornadas';
+import AdminTorneos from './pages/v3/AdminTorneos';
 import ArbitroHome from './pages/v3/ArbitroHome';
 import ArbitroPerfil from './pages/v3/ArbitroPerfil';
 import JornadaPublica from './pages/v3/JornadaPublica';
@@ -47,6 +48,7 @@ const App: React.FC = () => (
           <Route path="/admin/nueva" element={<AdminJornadaNueva />} />
           <Route path="/admin/jornada/:id" element={<AdminJornadaDetalle />} />
           <Route path="/admin/arbitros" element={<AdminArbitros />} />
+          <Route path="/admin/torneos" element={<AdminTorneos />} />
 
           <Route path="/arbitro" element={<ArbitroHome />} />
           <Route path="/arbitro/perfil" element={<ArbitroPerfil />} />

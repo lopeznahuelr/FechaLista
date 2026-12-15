@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import V3Shell from '../../components/v3/V3Shell';
 import { useV3 } from '../../context/V3Context';
-import { CATEGORIAS, MODALIDADES, TORNEOS, formatearPesos, type NuevaJornada } from '../../lib/v3/types';
+import { CATEGORIAS, MODALIDADES, TORNEO_OTRO, formatearPesos, type NuevaJornada } from '../../lib/v3/types';
 
 function fechaPorDefecto(dias = 5): string {
   const fecha = new Date();
@@ -12,11 +12,11 @@ function fechaPorDefecto(dias = 5): string {
 }
 
 const AdminJornadaNueva: React.FC = () => {
-  const { session, arbitros, fijos, crearJornada, listo } = useV3();
+  const { session, arbitros, fijos, torneos, crearJornada, listo } = useV3();
   const navigate = useNavigate();
 
   const [form, setForm] = useState<NuevaJornada>({
-    torneo: 'Inter School Liniers',
+    torneo: '',
     organizador: '',
     organizadorContacto: '',
     organizadorId: null,
@@ -35,6 +35,8 @@ const AdminJornadaNueva: React.FC = () => {
   });
   const [guardando, setGuardando] = useState(false);
   const [problema, setProblema] = useState('');
+  const [torneoOtro, setTorneoOtro] = useState(false);
+  const [torneoTemporal, setTorneoTemporal] = useState('');
 
   if (!listo) {
     return (
@@ -49,13 +51,19 @@ const AdminJornadaNueva: React.FC = () => {
     setForm((actual) => ({ ...actual, [campo]: valor }));
   };
 
+  const torneoEfectivo = (torneoOtro ? torneoTemporal : form.torneo).trim();
+
   const fijosDelTorneo = fijos
-    .filter((fijo) => fijo.torneo === form.torneo)
+    .filter((fijo) => fijo.torneo === torneoEfectivo)
     .map((fijo) => arbitros.find((arbitro) => arbitro.id === fijo.arbitroId))
     .filter((arbitro) => Boolean(arbitro));
 
   const guardar = async () => {
     setProblema('');
+    if (!torneoEfectivo) {
+      setProblema(torneoOtro ? 'Completá el nombre del torneo temporal.' : 'Elegí un torneo.');
+      return;
+    }
     if (!form.organizador.trim()) {
       setProblema('Falta el nombre de la organización.');
       return;
@@ -72,6 +80,7 @@ const AdminJornadaNueva: React.FC = () => {
     try {
       const jornada = await crearJornada({
         ...form,
+        torneo: torneoEfectivo,
         organizador: form.organizador.trim(),
         organizadorContacto: form.organizadorContacto.trim(),
         cancha: form.cancha.trim(),
@@ -115,15 +124,37 @@ const AdminJornadaNueva: React.FC = () => {
           <h2 className="v3-card-title">Datos de la jornada</h2>
           <div className="v3-form v3-mt">
             <label className="v3-field">
-              <span>Torneo</span>
-              <select value={form.torneo} onChange={(evento) => cambiar('torneo', evento.target.value)}>
-                {TORNEOS.map((torneo) => (
-                  <option key={torneo} value={torneo}>
-                    {torneo}
+              <span>Torneo *</span>
+              <select
+                value={torneoOtro ? TORNEO_OTRO : form.torneo}
+                onChange={(evento) => {
+                  if (evento.target.value === TORNEO_OTRO) {
+                    setTorneoOtro(true);
+                    return;
+                  }
+                  setTorneoOtro(false);
+                  cambiar('torneo', evento.target.value);
+                }}
+              >
+                <option value="">Elegí un torneo</option>
+                {torneos.map((torneo) => (
+                  <option key={torneo.id} value={torneo.nombre}>
+                    {torneo.nombre}
                   </option>
                 ))}
+                <option value={TORNEO_OTRO}>Otro (torneo temporal)</option>
               </select>
             </label>
+            {torneoOtro ? (
+              <label className="v3-field">
+                <span>Nombre del torneo temporal *</span>
+                <input
+                  value={torneoTemporal}
+                  onChange={(evento) => setTorneoTemporal(evento.target.value)}
+                  placeholder="Ej: Liga del barrio"
+                />
+              </label>
+            ) : null}
             <label className="v3-field">
               <span>Organización</span>
               <input
@@ -276,7 +307,7 @@ const AdminJornadaNueva: React.FC = () => {
           </div>
 
           <div className="v3-card">
-            <h2 className="v3-card-title">Fijos de {form.torneo}</h2>
+            <h2 className="v3-card-title">Fijos de {torneoEfectivo || 'sin torneo'}</h2>
             {fijosDelTorneo.length ? (
               <ul className="v3-stack v3-mt">
                 {fijosDelTorneo.map((arbitro) => (

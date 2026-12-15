@@ -12,6 +12,8 @@ test('cualquier persona publica una jornada sin cuenta y recibe un código', asy
   await expect(page.getByRole('heading', { name: 'Publicar una jornada' })).toBeVisible();
 
   await page.getByLabel('Organización *').fill('Club E2E');
+  await page.getByLabel('Torneo *').selectOption({ label: 'Otro (torneo temporal)' });
+  await page.getByLabel('Nombre del torneo temporal *').fill('Liga del barrio E2E');
   await page.getByLabel('Cancha / lugar *').fill('Complejo E2E — Cancha 9');
   await page.getByLabel('Zona *').fill('Villa Crespo, CABA');
   await page.getByRole('button', { name: 'Publicar jornada' }).click();
@@ -21,5 +23,6 @@ test('cualquier persona publica una jornada sin cuenta y recibe un código', asy
   expect(codigo).toMatch(/^FL-[A-Z2-9]{5}$/);
 
   await page.getByRole('button', { name: 'Ver la jornada' }).click();
-  await expect(page.getByRole('heading', { name: 'Club E2E' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Liga del barrio E2E' })).toBeVisible();
+  await expect(page.getByText('Club E2E')).toBeVisible();
 });

@@ -36,7 +36,7 @@ test('un árbitro se registra, el admin lo aprueba y después puede ingresar', a
   await expect(ui.getByText('Pendiente de aprobación').first()).toBeVisible();
 
   // El admin aprueba el perfil.
-  await ui.getByRole('button', { name: 'Salir' }).click();
+  await ui.getByRole('button', { name: 'Salir' }).first().click();
   await entrar(page, 'Administrador', 'Admin.@1234');
   ui = await vista(page);
   await expect(ui.getByRole('heading', { name: 'Jornadas', exact: true })).toBeVisible();
@@ -49,8 +49,15 @@ test('un árbitro se registra, el admin lo aprueba y después puede ingresar', a
   await expect(filaAna).toBeVisible();
   await expect(filaAna.getByRole('button', { name: 'Aceptar' })).toHaveCount(0);
 
+  // El admin administra el catálogo de torneos.
+  await page.goto('/admin/torneos');
+  ui = await vista(page);
+  await ui.getByLabel('Nombre del torneo *').fill('Liga E2E');
+  await ui.getByRole('button', { name: 'Agregar torneo' }).click();
+  await expect(ui.locator('.v3-arbitro-row', { hasText: 'Liga E2E' })).toBeVisible();
+
   // El árbitro ya puede ingresar con su cuenta.
-  await ui.getByRole('button', { name: 'Salir' }).click();
+  await ui.getByRole('button', { name: 'Salir' }).first().click();
   await entrar(page, 'ana.e2e@fechalista.com', 'secreto123');
   ui = await vista(page);
   await expect(ui.getByRole('heading', { name: /Hola, Ana/ })).toBeVisible();

@@ -59,6 +59,22 @@
   white-space: nowrap;
 }
 
+@media (max-width: 520px) {
+  .home-header-inner {
+    gap: 8px;
+  }
+
+  .home-brand img {
+    height: 28px;
+  }
+
+  .home-header-cta {
+    min-height: 36px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+}
+
 .home-cuenta {
   padding-top: 18px;
 }

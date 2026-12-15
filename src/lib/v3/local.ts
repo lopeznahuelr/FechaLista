@@ -1,4 +1,5 @@
 ﻿import {
+  TORNEOS,
   generarCodigo,
   type ArbitroV3,
   type AsignacionV3,
@@ -13,6 +14,7 @@
   type PostulacionV3,
   type ResultadoCierre,
   type SesionV3,
+  type TorneoV3,
 } from './types';
 
 const DB_KEY = 'fechalista.v3.db.v1';
@@ -26,6 +28,7 @@ interface Db {
   asignaciones: AsignacionV3[];
   calificaciones: Calificacion[];
   fijos: Fijo[];
+  torneos: TorneoV3[];
 }
 
 type Cuenta = { tipo: 'arbitro' | 'organizador'; id: string };
@@ -33,6 +36,14 @@ type Cuenta = { tipo: 'arbitro' | 'organizador'; id: string };
 function nuevoId(prefijo: string): string {
   const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2, 12);
   return `${prefijo}-${random}`;
+}
+
+function torneosIniciales(): TorneoV3[] {
+  return TORNEOS.map((nombre, indice) => ({
+    id: `torneo-inicial-${indice + 1}`,
+    nombre,
+    createdAt: new Date(0).toISOString(),
+  }));
 }
 
 function dbVacia(): Db {
@@ -44,6 +55,7 @@ function dbVacia(): Db {
     asignaciones: [],
     calificaciones: [],
     fijos: [],
+    torneos: torneosIniciales(),
   };
 }
 
@@ -102,6 +114,7 @@ function readDb(): Db {
       asignaciones: parsed.asignaciones ?? [],
       calificaciones: parsed.calificaciones ?? [],
       fijos: parsed.fijos ?? [],
+      torneos: parsed.torneos ?? torneosIniciales(),
     };
   } catch {
     return dbVacia();
@@ -245,6 +258,26 @@ export const localV3 = {
     db.organizadores.push(organizador);
     writeDb(db);
     return organizador;
+  },
+
+  async listTorneos(): Promise<TorneoV3[]> {
+    return [...readDb().torneos].sort((a, b) => a.nombre.localeCompare(b.nombre));
+  },
+
+  async crearTorneo(nombre: string): Promise<TorneoV3> {
+    const limpio = nombre.trim();
+    if (!limpio) throw new Error('El nombre del torneo es obligatorio.');
+    const db = readDb();
+    const repetido = db.torneos.some((torneo) => torneo.nombre.toLowerCase() === limpio.toLowerCase());
+    if (repetido) throw new Error('Ya existe un torneo con ese nombre.');
+    const torneo: TorneoV3 = {
+      id: nuevoId('tor'),
+      nombre: limpio,
+      createdAt: new Date().toISOString(),
+    };
+    db.torneos.push(torneo);
+    writeDb(db);
+    return torneo;
   },
 
   async listJornadas(): Promise<Jornada[]> {

@@ -107,6 +107,12 @@ export interface Fijo {
   createdAt: string;
 }
 
+export interface TorneoV3 {
+  id: string;
+  nombre: string;
+  createdAt: string;
+}
+
 export interface MetricasArbitro {
   promedio: number | null;
   calificaciones: number;
@@ -173,6 +179,9 @@ export const TORNEOS = [
   'Desafío Olimpia',
   'Torneo Almafuerte',
 ];
+
+/** Valor interno del selector para cargar un torneo temporal sin guardarlo. */
+export const TORNEO_OTRO = '__otro__';
 
 export function totalJornada(jornada: Pick<Jornada, 'honorarioArbitro' | 'comisionFechaLisa'>): number {
   return jornada.honorarioArbitro + jornada.comisionFechaLisa;

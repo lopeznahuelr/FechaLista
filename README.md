@@ -18,30 +18,31 @@ Abrir `http://localhost:5173`.
 
 ## Roles
 
-| Rol | Acceso |
-| --- | --- |
-| Administrador | Usuario y contraseña fijos de esta etapa (ver `src/lib/v3/config.ts`) |
-| Organización | Se registra desde `/login?modo=organizador` |
-| Árbitro | Crea su perfil en `/arbitro/perfil?nuevo=1` y queda pendiente hasta que un administrador lo aprueba |
+| Rol           | Acceso                                                                                              |
+| ------------- | --------------------------------------------------------------------------------------------------- |
+| Administrador | Usuario y contraseña fijos de esta etapa (ver `src/lib/v3/config.ts`)                               |
+| Organización  | Se registra desde `/login?modo=organizador`                                                         |
+| Árbitro       | Crea su perfil en `/arbitro/perfil?nuevo=1` y queda pendiente hasta que un administrador lo aprueba |
 
 El login detecta el rol automáticamente a partir del email y la contraseña.
 
 ## Rutas
 
-| Ruta | Pantalla |
-| --- | --- |
-| `/` | Home público (blog, sponsors y llamados a la acción) |
-| `/login` | Ingreso y registros |
-| `/publicar` | Publicar una jornada sin cuenta (genera código y link) |
-| `/j/:codigo` | Jornada pública |
-| `/admin` | Jornadas (administrador) |
-| `/admin/arbitros` | Revisión de árbitros |
-| `/admin/jornada/:id` | Detalle de una jornada |
-| `/arbitro` | Panel del árbitro |
-| `/arbitro/perfil` | Perfil del árbitro |
-| `/organizador` | Panel de la organización |
-| `/organizador/nueva` | Publicar una jornada desde la cuenta |
-| `/sponsors` | Sponsors |
+| Ruta                 | Pantalla                                               |
+| -------------------- | ------------------------------------------------------ |
+| `/`                  | Home público (blog, sponsors y llamados a la acción)   |
+| `/login`             | Ingreso y registros                                    |
+| `/publicar`          | Publicar una jornada sin cuenta (genera código y link) |
+| `/j/:codigo`         | Jornada pública                                        |
+| `/admin`             | Jornadas (administrador)                               |
+| `/admin/arbitros`    | Revisión de árbitros                                   |
+| `/admin/torneos`     | Torneos disponibles en el selector                     |
+| `/admin/jornada/:id` | Detalle de una jornada                                 |
+| `/arbitro`           | Panel del árbitro                                      |
+| `/arbitro/perfil`    | Perfil del árbitro                                     |
+| `/organizador`       | Panel de la organización                               |
+| `/organizador/nueva` | Publicar una jornada desde la cuenta                   |
+| `/sponsors`          | Sponsors                                               |
 
 Las rutas antiguas (`/v3`, `/demo`, `/ingresar`, `/registro`) redirigen al sistema
 actual.
@@ -71,6 +72,7 @@ Si la base ya tenía las tablas `v3_*`, ejecutar en el SQL Editor:
 ```text
 supabase/migration-unificar.sql   (si todavía no se aplicó)
 supabase/migration-dni.sql        (DNI, email obligatorio y publicación de jornadas)
+supabase/migration-torneos.sql    (catálogo de torneos administrado desde el panel)
 ```
 
 La app no puede ejecutar SQL por su cuenta: la migración se aplica desde el

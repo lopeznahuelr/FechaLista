@@ -832,7 +832,10 @@
 
 .v3-registro-main {
   display: grid;
-  grid-template-columns: 42px minmax(180px, 1.5fr) minmax(110px, 0.6fr) minmax(160px, 1fr) minmax(120px, 0.7fr) auto auto;
+  grid-template-columns: 42px minmax(180px, 1.5fr) minmax(110px, 0.6fr) minmax(160px, 1fr) minmax(
+      120px,
+      0.7fr
+    ) auto auto;
   align-items: center;
   gap: 14px;
   padding: 12px 16px;

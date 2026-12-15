@@ -6,7 +6,7 @@ import { useV3 } from '../../context/V3Context';
 import {
   CATEGORIAS,
   MODALIDADES,
-  TORNEOS,
+  TORNEO_OTRO,
   formatearPesos,
   totalJornada,
   type Jornada,
@@ -20,7 +20,7 @@ function fechaPorDefecto(dias = 5): string {
 }
 
 const PublicarJornada: React.FC = () => {
-  const { session, organizadores, crearJornada, listo } = useV3();
+  const { session, organizadores, torneos, crearJornada, listo } = useV3();
   const navigate = useNavigate();
 
   const org = useMemo(
@@ -52,11 +52,13 @@ const PublicarJornada: React.FC = () => {
   const [guardando, setGuardando] = useState(false);
   const [problema, setProblema] = useState('');
   const [copiado, setCopiado] = useState(false);
+  const [torneoOtro, setTorneoOtro] = useState(false);
+  const [torneoTemporal, setTorneoTemporal] = useState('');
 
   // Cuando hay una organización logueada, sus datos son el valor por defecto
   // de los campos. No se copian al estado para no pisar lo que escribe la persona.
   const nombreOrganizacion = form.organizador || org?.nombre || '';
-  const nombreTorneo = form.torneo || org?.nombre || '';
+  const nombreTorneo = torneoOtro ? torneoTemporal : form.torneo;
   const contactoOrganizacion = form.organizadorContacto || org?.whatsapp || '';
 
   if (!listo) {
@@ -77,6 +79,10 @@ const PublicarJornada: React.FC = () => {
       setProblema('Completá el nombre de la organización o torneo.');
       return;
     }
+    if (!nombreTorneo.trim()) {
+      setProblema('Elegí un torneo o cargá el nombre de uno temporal.');
+      return;
+    }
     if (!form.cancha.trim() || !form.zona.trim()) {
       setProblema('Completá cancha y zona.');
       return;
@@ -93,7 +99,7 @@ const PublicarJornada: React.FC = () => {
     try {
       const jornada = await crearJornada({
         ...form,
-        torneo: nombreTorneo.trim() || nombreOrganizacion.trim(),
+        torneo: nombreTorneo.trim(),
         organizador: nombreOrganizacion.trim(),
         organizadorContacto: contactoOrganizacion.trim(),
         organizadorId: org?.id ?? null,
@@ -235,19 +241,37 @@ const PublicarJornada: React.FC = () => {
               <h2 className="v3-card-title">Datos de la jornada</h2>
               <div className="v3-form v3-mt">
                 <label className="v3-field">
-                  <span>Torneo / nombre</span>
-                  <input
-                    value={nombreTorneo}
-                    onChange={(evento) => cambiar('torneo', evento.target.value)}
-                    placeholder="Ej: Ciao Futsal"
-                    list="torneos-list"
-                  />
-                  <datalist id="torneos-list">
-                    {TORNEOS.map((torneo) => (
-                      <option key={torneo} value={torneo} />
+                  <span>Torneo *</span>
+                  <select
+                    value={torneoOtro ? TORNEO_OTRO : form.torneo}
+                    onChange={(evento) => {
+                      if (evento.target.value === TORNEO_OTRO) {
+                        setTorneoOtro(true);
+                        return;
+                      }
+                      setTorneoOtro(false);
+                      cambiar('torneo', evento.target.value);
+                    }}
+                  >
+                    <option value="">Elegí un torneo</option>
+                    {torneos.map((torneo) => (
+                      <option key={torneo.id} value={torneo.nombre}>
+                        {torneo.nombre}
+                      </option>
                     ))}
-                  </datalist>
+                    <option value={TORNEO_OTRO}>Otro (torneo temporal)</option>
+                  </select>
                 </label>
+                {torneoOtro ? (
+                  <label className="v3-field">
+                    <span>Nombre del torneo temporal *</span>
+                    <input
+                      value={torneoTemporal}
+                      onChange={(evento) => setTorneoTemporal(evento.target.value)}
+                      placeholder="Ej: Liga del barrio"
+                    />
+                  </label>
+                ) : null}
                 <label className="v3-field">
                   <span>Organización *</span>
                   <input

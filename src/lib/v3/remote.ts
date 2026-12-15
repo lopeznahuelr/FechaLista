@@ -14,6 +14,7 @@ import type {
   PostulacionV3,
   ResultadoCierre,
   SesionV3,
+  TorneoV3,
 } from './types';
 import { generarCodigo } from './types';
 
@@ -113,6 +114,12 @@ interface FijoRow {
   organizador: string | null;
   arbitro_id: string;
   nota: string | null;
+  created_at: string;
+}
+
+interface TorneoRow {
+  id: string;
+  nombre: string;
   created_at: string;
 }
 
@@ -232,6 +239,14 @@ function mapFijo(row: FijoRow): Fijo {
     organizador: row.organizador ?? '',
     arbitroId: row.arbitro_id,
     nota: row.nota ?? '',
+    createdAt: row.created_at,
+  };
+}
+
+function mapTorneo(row: TorneoRow): TorneoV3 {
+  return {
+    id: row.id,
+    nombre: row.nombre,
     createdAt: row.created_at,
   };
 }
@@ -442,6 +457,23 @@ export const remoteV3 = {
       p_comentario: comentario.trim() || null,
     });
     check(error, 'No se pudo enviar la calificación');
+  },
+
+  async listTorneos(): Promise<TorneoV3[]> {
+    const { data, error } = await client().from('v3_torneos').select('*').order('nombre');
+    check(error, 'No se pudieron leer los torneos');
+    return ((data ?? []) as TorneoRow[]).map(mapTorneo);
+  },
+
+  async crearTorneo(nombre: string): Promise<TorneoV3> {
+    const limpio = nombre.trim();
+    if (!limpio) throw new Error('El nombre del torneo es obligatorio.');
+    const { data, error } = await client().from('v3_torneos').insert({ nombre: limpio }).select('*').single();
+    if (error) {
+      if (error.code === '23505') throw new Error('Ya existe un torneo con ese nombre.');
+      check(error, 'No se pudo crear el torneo');
+    }
+    return mapTorneo(data as TorneoRow);
   },
 
   async listOrganizadores(): Promise<OrganizadorCuenta[]> {

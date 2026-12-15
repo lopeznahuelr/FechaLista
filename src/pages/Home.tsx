@@ -126,6 +126,9 @@ const Home: React.FC = () => {
               </a>
             </nav>
             <div className="home-header-actions">
+              <button type="button" className="fl-btn fl-btn--accent home-header-cta" onClick={irAComoFunciona}>
+                Empezá
+              </button>
               {session.rol ? (
                 <>
                   <Link to={panel} className="fl-btn fl-btn--ghost home-header-cta">
@@ -184,9 +187,12 @@ const Home: React.FC = () => {
               reemplazos y convocatorias de último momento.
             </p>
             <div className="home-actions">
-              <button type="button" className="fl-btn fl-btn--primary" onClick={irAComoFunciona}>
-                Empezá
-              </button>
+              <Link to="/publicar" className="fl-btn fl-btn--primary">
+                Necesito un árbitro
+              </Link>
+              <Link to="/login?modo=arbitro" className="fl-btn fl-btn--ghost">
+                Quiero ser árbitro en FechaLista
+              </Link>
             </div>
             <p className="home-formats">
               Fútbol 5 · 6 · 7 · 8 · 9 · 11

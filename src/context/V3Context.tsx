@@ -17,6 +17,7 @@ import type {
   PostulacionV3,
   ResultadoCierre,
   SesionV3,
+  TorneoV3,
 } from '../lib/v3/types';
 
 interface V3State {
@@ -28,6 +29,7 @@ interface V3State {
   asignaciones: AsignacionV3[];
   calificaciones: Calificacion[];
   fijos: Fijo[];
+  torneos: TorneoV3[];
   listo: boolean;
   error: string | null;
   remoto: boolean;
@@ -47,6 +49,7 @@ interface V3State {
   calificarOrganizador: (jornadaId: string, puntaje: number, comentario: string, autorNombre?: string) => Promise<void>;
   calificarArbitro: (jornadaId: string, puntaje: number, comentario: string) => Promise<void>;
   alternarFijo: (torneo: string, organizador: string, arbitroId: string, nota?: string) => Promise<void>;
+  crearTorneo: (nombre: string) => Promise<TorneoV3>;
 }
 
 const V3Context = createContext<V3State | null>(null);
@@ -64,12 +67,13 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [asignaciones, setAsignaciones] = useState<AsignacionV3[]>([]);
   const [calificaciones, setCalificaciones] = useState<Calificacion[]>([]);
   const [fijos, setFijos] = useState<Fijo[]>([]);
+  const [torneos, setTorneos] = useState<TorneoV3[]>([]);
   const [listo, setListo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [arb, org, jor, pos, asi, cal, fij] = await Promise.all([
+      const [arb, org, jor, pos, asi, cal, fij, tor] = await Promise.all([
         dbV3.listArbitros(),
         dbV3.listOrganizadores(),
         dbV3.listJornadas(),
@@ -77,6 +81,9 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
         dbV3.listAsignaciones(),
         dbV3.listCalificaciones(),
         dbV3.listFijos(),
+        // Si la migración de torneos todavía no se aplicó, la app sigue funcionando
+        // con el selector manual ("Otro").
+        dbV3.listTorneos().catch(() => []),
       ]);
       setArbitros(arb);
       setOrganizadores(org);
@@ -85,6 +92,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       setAsignaciones(asi);
       setCalificaciones(cal);
       setFijos(fij);
+      setTorneos(tor);
       setError(null);
     } catch (problema) {
       setError(problema instanceof Error ? problema.message : 'No pudimos leer los datos.');
@@ -263,6 +271,15 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     [refresh],
   );
 
+  const crearTorneo = useCallback(
+    async (nombre: string) => {
+      const torneo = await dbV3.crearTorneo(nombre);
+      await refresh();
+      return torneo;
+    },
+    [refresh],
+  );
+
   const value = useMemo<V3State>(
     () => ({
       session,
@@ -273,6 +290,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       asignaciones,
       calificaciones,
       fijos,
+      torneos,
       listo,
       error,
       remoto: isSupabaseConfigured,
@@ -292,6 +310,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
+      crearTorneo,
     }),
     [
       session,
@@ -302,6 +321,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       asignaciones,
       calificaciones,
       fijos,
+      torneos,
       listo,
       error,
       refresh,
@@ -320,6 +340,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
+      crearTorneo,
     ],
   );
 

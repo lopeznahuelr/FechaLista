@@ -6,12 +6,12 @@ import { Avatar, Estrellas, Pill } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
 import {
   NOMBRES_ESTADO_ARBITRO,
-  TORNEOS,
   formatearPesos,
   metricasArbitro,
   type ArbitroV3,
   type EstadoArbitro,
   type Fijo,
+  type TorneoV3,
 } from '../../lib/v3/types';
 
 const TONO_ESTADO: Record<EstadoArbitro, string> = {
@@ -32,6 +32,7 @@ interface FilaArbitroProps {
   onFijo: (torneo: string, organizador: string, nota: string) => Promise<void>;
   metricas: ReturnType<typeof metricasArbitro>;
   fijos: Fijo[];
+  torneos: TorneoV3[];
 }
 
 const FilaArbitro: React.FC<FilaArbitroProps> = ({
@@ -43,8 +44,9 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
   onFijo,
   metricas,
   fijos,
+  torneos,
 }) => {
-  const [torneo, setTorneo] = useState(TORNEOS[0]);
+  const [torneo, setTorneo] = useState(torneos[0]?.nombre ?? '');
   const [nota, setNota] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [editando, setEditando] = useState(false);
@@ -281,9 +283,10 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
             <label className="v3-field v3-mt">
               <span>Torneo</span>
               <select value={torneo} onChange={(evento) => setTorneo(evento.target.value)}>
-                {TORNEOS.map((opcion) => (
-                  <option key={opcion} value={opcion}>
-                    {opcion}
+                {!torneos.length ? <option value="">No hay torneos</option> : null}
+                {torneos.map((opcion) => (
+                  <option key={opcion.id} value={opcion.nombre}>
+                    {opcion.nombre}
                   </option>
                 ))}
               </select>
@@ -298,7 +301,7 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
                 fijoActual ? 'v3-btn v3-btn--sm v3-btn--danger v3-mt' : 'v3-btn v3-btn--sm v3-btn--ghost v3-mt'
               }
               onClick={() => void ejecutar(() => onFijo(torneo, fijoActual?.organizador || '', nota))}
-              disabled={ocupado}
+              disabled={ocupado || !torneo}
             >
               {fijoActual ? 'Quitar fijo' : 'Marcar fijo'}
             </button>
@@ -319,6 +322,7 @@ const AdminArbitros: React.FC = () => {
     asignaciones,
     calificaciones,
     fijos,
+    torneos,
     cambiarEstadoArbitro,
     actualizarArbitro,
     alternarFijo,
@@ -456,6 +460,7 @@ const AdminArbitros: React.FC = () => {
             onAbrir={() => setAbierto((actual) => (actual === arbitro.id ? null : arbitro.id))}
             metricas={metricasArbitro(arbitro.id, asignaciones, calificaciones)}
             fijos={fijos.filter((fijo) => fijo.arbitroId === arbitro.id)}
+            torneos={torneos}
             onEstado={(estado) => cambiarEstado(arbitro.id, estado)}
             onGuardar={(patch) => guardarArbitro(arbitro.id, patch)}
             onFijo={(torneo, organizador, nota) => marcarFijo(arbitro.id, torneo, organizador, nota)}
