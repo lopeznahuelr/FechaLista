@@ -222,7 +222,7 @@ const AdminJornadaDetalle: React.FC = () => {
                   const esElegido = postulacion.estado === 'elegida';
                   return (
                     <div key={postulacion.id} className="v3-arbitro-row">
-                      <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} />
+                      <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} foto={arbitro.fotoUrl} />
                       <div className="v3-arbitro-info">
                         <strong>
                           {arbitro.nombre} {arbitro.apellido} {esFijo ? <Pill tono="wait">★ Fijo</Pill> : null}{' '}
@@ -273,7 +273,11 @@ const AdminJornadaDetalle: React.FC = () => {
             {asignacion && arbitroAsignado ? (
               <>
                 <div className="v3-arbitro-row v3-mt">
-                  <Avatar nombre={arbitroAsignado.nombre} apellido={arbitroAsignado.apellido} />
+                  <Avatar
+                    nombre={arbitroAsignado.nombre}
+                    apellido={arbitroAsignado.apellido}
+                    foto={arbitroAsignado.fotoUrl}
+                  />
                   <div className="v3-arbitro-info">
                     <strong>
                       {arbitroAsignado.nombre} {arbitroAsignado.apellido}

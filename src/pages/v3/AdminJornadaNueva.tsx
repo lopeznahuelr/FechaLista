@@ -210,7 +210,7 @@ const AdminJornadaNueva: React.FC = () => {
               <select value={form.categoria} onChange={(evento) => cambiar('categoria', evento.target.value)}>
                 {CATEGORIAS.map((categoria) => (
                   <option key={categoria} value={categoria}>
-                    {categoria}
+                    {categoria === 'Libre' ? 'Libre (todas las categorías)' : categoria}
                   </option>
                 ))}
               </select>

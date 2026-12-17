@@ -1,12 +1,15 @@
 ﻿import { Link, Navigate } from 'react-router-dom';
 
+import FotoPicker from '../../components/v3/FotoPicker';
+import { ListaResenas } from '../../components/v3/Resenas';
 import V3Shell from '../../components/v3/V3Shell';
-import { PillJornada } from '../../components/v3/ui';
+import { Avatar, PillJornada } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
-import { formatearFecha, formatearPesos, totalJornada } from '../../lib/v3/types';
+import { formatearFecha, formatearPesos, perteneceAOrganizacion, totalJornada } from '../../lib/v3/types';
 
 const OrganizadorHome: React.FC = () => {
-  const { session, organizadores, jornadas, asignaciones, arbitros, listo } = useV3();
+  const { session, organizadores, jornadas, asignaciones, arbitros, calificaciones, actualizarOrganizador, listo } =
+    useV3();
 
   if (!listo)
     return (
@@ -17,7 +20,21 @@ const OrganizadorHome: React.FC = () => {
   if (session.rol !== 'organizador' || !session.organizadorId) return <Navigate to="/" replace />;
 
   const org = organizadores.find((o) => o.id === session.organizadorId);
-  const mias = jornadas.filter((j) => j.organizadorId === session.organizadorId);
+  if (!org) return <Navigate to="/" replace />;
+  if (org.estado !== 'aprobado') {
+    return (
+      <V3Shell rol="organizador">
+        <div className="v3-card">
+          <h1 className="v3-card-title">Cuenta pendiente de aprobación</h1>
+          <p className="v3-card-sub">
+            Un administrador tiene que habilitar tu cuenta de organización antes de que puedas cargar jornadas.
+          </p>
+        </div>
+      </V3Shell>
+    );
+  }
+
+  const mias = jornadas.filter((j) => perteneceAOrganizacion(j, org));
   const abiertas = mias.filter((j) => !['realizada', 'cancelada'].includes(j.estado));
   const cerradas = mias.filter((j) => ['realizada', 'cancelada'].includes(j.estado));
 
@@ -27,6 +44,22 @@ const OrganizadorHome: React.FC = () => {
     const a = arbitros.find((x) => x.id === asig.arbitroId);
     return a ? `${a.nombre} ${a.apellido}`.trim() : null;
   };
+
+  const misResenas = calificaciones
+    .filter(
+      (item) =>
+        item.autorRol === 'arbitro' &&
+        (item.receptorId === `org:${org.id}` || mias.some((jornada) => jornada.id === item.jornadaId)),
+    )
+    .map((item) => ({
+      id: item.id,
+      puntaje: item.puntaje,
+      comentario: item.comentario,
+      autorNombre: item.autorNombre,
+      autorRol: item.autorRol,
+      fecha: item.createdAt,
+      contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
+    }));
 
   return (
     <V3Shell rol="organizador">
@@ -38,6 +71,32 @@ const OrganizadorHome: React.FC = () => {
         <Link className="v3-btn v3-btn--accent" to="/organizador/nueva">
           + Nueva jornada
         </Link>
+      </div>
+
+      <div className="v3-split v3-mb">
+        <section className="v3-card">
+          <div className="v3-arbitro-row">
+            <Avatar nombre={org.nombre} foto={org.fotoUrl} />
+            <div className="v3-arbitro-info">
+              <strong>{org.nombre}</strong>
+              <p>Cuenta de organización aprobada</p>
+            </div>
+          </div>
+          <div className="v3-mt">
+            <FotoPicker
+              valor={org.fotoUrl}
+              nombre={org.nombre}
+              onChange={(fotoUrl) => void actualizarOrganizador(org.id, { fotoUrl })}
+            />
+          </div>
+        </section>
+        <section className="v3-card">
+          <h2 className="v3-card-title">Reseñas de árbitros</h2>
+          <p className="v3-card-sub">Lo que dicen los árbitros que trabajaron con ustedes.</p>
+          <div className="v3-mt">
+            <ListaResenas resenas={misResenas} vacio="Todavía no recibieron calificaciones de árbitros." />
+          </div>
+        </section>
       </div>
 
       <div className="v3-kpis">

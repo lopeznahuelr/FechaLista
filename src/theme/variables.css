@@ -10,6 +10,14 @@
   --fl-accent-ink: #0d2340;
   --fl-danger: #e52b2b;
 
+  /* Rol de la sesión: azul = admin, verde = organización, amarillo = árbitro */
+  --fl-role-admin: #8ec1ff;
+  --fl-role-organizador: #7fe0a2;
+  --fl-role-arbitro: #ffd43b;
+  --fl-role-admin-ink: #1d4ed8;
+  --fl-role-organizador-ink: #1f7a36;
+  --fl-role-arbitro-ink: #8a6200;
+
   /* Surfaces */
   --fl-bg: #ffffff;
   --fl-surface: #f6f6f5;

@@ -1,6 +1,8 @@
-﻿import {
+﻿import { ADMIN_INICIAL } from './config';
+import {
   TORNEOS,
   generarCodigo,
+  type AdministradorCuenta,
   type ArbitroV3,
   type AsignacionV3,
   type Calificacion,
@@ -8,6 +10,7 @@
   type Fijo,
   type Jornada,
   type NuevaJornada,
+  type NuevoAdministrador,
   type NuevoArbitro,
   type NuevoOrganizador,
   type OrganizadorCuenta,
@@ -21,6 +24,7 @@ const DB_KEY = 'fechalista.v3.db.v1';
 const SESSION_KEY = 'fechalista.v3.session.v1';
 
 interface Db {
+  administradores: AdministradorCuenta[];
   arbitros: ArbitroV3[];
   organizadores: OrganizadorCuenta[];
   jornadas: Jornada[];
@@ -31,7 +35,7 @@ interface Db {
   torneos: TorneoV3[];
 }
 
-type Cuenta = { tipo: 'arbitro' | 'organizador'; id: string };
+type Cuenta = { tipo: 'administrador' | 'arbitro' | 'organizador'; id: string };
 
 function nuevoId(prefijo: string): string {
   const random = globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2, 12);
@@ -46,8 +50,20 @@ function torneosIniciales(): TorneoV3[] {
   }));
 }
 
+function administradoresIniciales(): AdministradorCuenta[] {
+  return [
+    {
+      ...ADMIN_INICIAL,
+      fotoUrl: '',
+      estado: 'activo',
+      createdAt: new Date().toISOString(),
+    },
+  ];
+}
+
 function dbVacia(): Db {
   return {
+    administradores: administradoresIniciales(),
     arbitros: [],
     organizadores: [],
     jornadas: [],
@@ -57,6 +73,19 @@ function dbVacia(): Db {
     fijos: [],
     torneos: torneosIniciales(),
   };
+}
+
+function normalizarAdministrador(
+  administrador: Partial<AdministradorCuenta> & { id: string; nombre: string },
+): AdministradorCuenta {
+  return {
+    email: '',
+    clave: '',
+    fotoUrl: '',
+    estado: 'activo',
+    createdAt: new Date().toISOString(),
+    ...administrador,
+  } as AdministradorCuenta;
 }
 
 function normalizarArbitro(arbitro: Partial<ArbitroV3> & { id: string; nombre: string }): ArbitroV3 {
@@ -74,6 +103,7 @@ function normalizarArbitro(arbitro: Partial<ArbitroV3> & { id: string; nombre: s
     bio: '',
     disponibilidad: [],
     tarifa: null,
+    fotoUrl: '',
     estado: 'pendiente',
     createdAt: new Date().toISOString(),
     ...arbitro,
@@ -88,6 +118,8 @@ function normalizarOrganizador(
     dni: '',
     clave: '',
     whatsapp: '',
+    fotoUrl: '',
+    estado: 'pendiente',
     createdAt: new Date().toISOString(),
     ...organizador,
   } as OrganizadorCuenta;
@@ -106,7 +138,11 @@ function readDb(): Db {
       return fresh;
     }
     const parsed = JSON.parse(raw) as Partial<Db>;
+    const administradores = (parsed.administradores ?? []).map((a) =>
+      normalizarAdministrador(a as AdministradorCuenta),
+    );
     return {
+      administradores: administradores.length ? administradores : administradoresIniciales(),
       arbitros: (parsed.arbitros ?? []).map((a) => normalizarArbitro(a as ArbitroV3)),
       organizadores: (parsed.organizadores ?? []).map((o) => normalizarOrganizador(o as OrganizadorCuenta)),
       jornadas: (parsed.jornadas ?? []).map((j) => normalizarJornada(j as Jornada)),
@@ -131,6 +167,7 @@ function leerSesion(): SesionV3 {
     if (raw)
       return {
         rol: null,
+        adminId: null,
         adminNombre: '',
         arbitroId: null,
         organizadorId: null,
@@ -139,7 +176,7 @@ function leerSesion(): SesionV3 {
   } catch {
     /* ignore */
   }
-  return { rol: null, adminNombre: '', arbitroId: null, organizadorId: null };
+  return { rol: null, adminId: null, adminNombre: '', arbitroId: null, organizadorId: null };
 }
 
 function escribirSesion(sesion: SesionV3): SesionV3 {
@@ -161,6 +198,11 @@ function validarEmailUnico(db: Db, email: string, excepto?: Cuenta): void {
   const normalizado = email.trim().toLowerCase();
   if (!normalizado) throw new Error('El email es obligatorio.');
   const repetido =
+    db.administradores.some(
+      (item) =>
+        item.email.trim().toLowerCase() === normalizado &&
+        !(excepto?.tipo === 'administrador' && item.id === excepto.id),
+    ) ||
     db.arbitros.some(
       (item) =>
         item.email.trim().toLowerCase() === normalizado && !(excepto?.tipo === 'arbitro' && item.id === excepto.id),
@@ -194,6 +236,64 @@ export const localV3 = {
     return escribirSesion({ ...leerSesion(), ...patch });
   },
 
+  async listAdministradores(): Promise<AdministradorCuenta[]> {
+    return readDb().administradores;
+  },
+
+  async crearAdministrador(input: NuevoAdministrador): Promise<AdministradorCuenta> {
+    const db = readDb();
+    const nombre = input.nombre.trim();
+    if (!nombre) throw new Error('El nombre es obligatorio.');
+    const email = input.email.trim().toLowerCase();
+    if (!email) throw new Error('El email es obligatorio.');
+    if (!input.clave) throw new Error('La contraseña es obligatoria.');
+    validarEmailUnico(db, email);
+    const administrador: AdministradorCuenta = {
+      id: nuevoId('adm'),
+      nombre,
+      email,
+      clave: input.clave,
+      fotoUrl: input.fotoUrl ?? '',
+      estado: input.estado ?? 'activo',
+      createdAt: new Date().toISOString(),
+    };
+    db.administradores.push(administrador);
+    writeDb(db);
+    return administrador;
+  },
+
+  async actualizarAdministrador(administradorId: string, patch: Partial<AdministradorCuenta>): Promise<void> {
+    const db = readDb();
+    const actual = db.administradores.find((administrador) => administrador.id === administradorId);
+    if (!actual) throw new Error('El administrador no existe.');
+    const nombre = patch.nombre !== undefined ? patch.nombre.trim() : actual.nombre;
+    if (!nombre) throw new Error('El nombre es obligatorio.');
+    const email = patch.email !== undefined ? patch.email.trim().toLowerCase() : actual.email;
+    if (!email) throw new Error('El email es obligatorio.');
+    const clave = patch.clave !== undefined ? patch.clave : actual.clave;
+    if (!clave) throw new Error('La contraseña es obligatoria.');
+    validarEmailUnico(db, email, { tipo: 'administrador', id: administradorId });
+    if (patch.estado === 'suspendido' && actual.estado === 'activo') {
+      const activos = db.administradores.filter((administrador) => administrador.estado === 'activo');
+      if (activos.length <= 1) throw new Error('Tiene que quedar al menos un administrador activo.');
+    }
+    db.administradores = db.administradores.map((administrador) =>
+      administrador.id === administradorId
+        ? {
+            ...administrador,
+            ...patch,
+            id: administrador.id,
+            nombre,
+            email,
+            clave,
+            fotoUrl: patch.fotoUrl !== undefined ? patch.fotoUrl : administrador.fotoUrl,
+            estado: patch.estado ?? administrador.estado,
+          }
+        : administrador,
+    );
+    writeDb(db);
+  },
+
   async listArbitros(): Promise<ArbitroV3[]> {
     return readDb().arbitros;
   },
@@ -210,6 +310,7 @@ export const localV3 = {
       email,
       dni,
       clave: input.clave ?? '',
+      fotoUrl: input.fotoUrl ?? '',
       estado: input.estado ?? 'pendiente',
       createdAt: new Date().toISOString(),
     };
@@ -253,11 +354,31 @@ export const localV3 = {
       dni,
       clave: input.clave,
       whatsapp: input.whatsapp?.trim() ?? '',
+      fotoUrl: input.fotoUrl ?? '',
+      estado: input.estado ?? 'pendiente',
       createdAt: new Date().toISOString(),
     };
     db.organizadores.push(organizador);
     writeDb(db);
     return organizador;
+  },
+
+  async actualizarOrganizador(organizadorId: string, patch: Partial<OrganizadorCuenta>): Promise<void> {
+    const db = readDb();
+    const actual = db.organizadores.find((organizador) => organizador.id === organizadorId);
+    if (!actual) throw new Error('La organización no existe.');
+    const email = patch.email !== undefined ? patch.email.trim().toLowerCase() : actual.email;
+    const dni = patch.dni !== undefined ? patch.dni.trim() : actual.dni;
+    validarEmailUnico(db, email, { tipo: 'organizador', id: organizadorId });
+    validarDniUnico(db, dni, { tipo: 'organizador', id: organizadorId });
+    db.organizadores = db.organizadores.map((organizador) =>
+      organizador.id === organizadorId ? { ...organizador, ...patch, id: organizador.id, email, dni } : organizador,
+    );
+    writeDb(db);
+  },
+
+  async cambiarEstadoOrganizador(organizadorId: string, estado: EstadoArbitro): Promise<void> {
+    await localV3.actualizarOrganizador(organizadorId, { estado });
   },
 
   async listTorneos(): Promise<TorneoV3[]> {

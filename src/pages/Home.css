@@ -51,6 +51,42 @@
   align-items: center;
 }
 
+.home-session {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+  text-align: right;
+}
+
+.home-session-hola {
+  max-width: 170px;
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-session-rol {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fl-muted);
+}
+
+.home-session-rol--admin {
+  color: var(--fl-role-admin-ink);
+}
+
+.home-session-rol--organizador {
+  color: var(--fl-role-organizador-ink);
+}
+
+.home-session-rol--arbitro {
+  color: var(--fl-role-arbitro-ink);
+}
+
 .home-header-cta {
   display: inline-flex;
   min-height: 40px;
@@ -72,6 +108,14 @@
     min-height: 36px;
     padding: 8px 10px;
     font-size: 11.5px;
+  }
+
+  .home-session-hola {
+    max-width: 84px;
+  }
+
+  .home-session-rol {
+    display: none;
   }
 }
 

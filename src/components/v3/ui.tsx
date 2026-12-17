@@ -19,8 +19,15 @@ export const PillJornada: React.FC<{ estado: EstadoJornada }> = ({ estado }) => 
   <Pill tono={TONO_JORNADA[estado]}>{NOMBRES_ESTADO_JORNADA[estado]}</Pill>
 );
 
-export const Avatar: React.FC<{ nombre: string; apellido?: string }> = ({ nombre, apellido = '' }) => {
+export const Avatar: React.FC<{ nombre: string; apellido?: string; foto?: string }> = ({
+  nombre,
+  apellido = '',
+  foto,
+}) => {
   const iniciales = `${nombre.charAt(0)}${apellido.charAt(0)}`.toUpperCase();
+  if (foto) {
+    return <img className="v3-avatar v3-avatar--foto" src={foto} alt={`Foto de ${nombre} ${apellido}`.trim()} />;
+  }
   return <span className="v3-avatar">{iniciales || '?'}</span>;
 };
 

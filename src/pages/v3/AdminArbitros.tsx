@@ -1,6 +1,8 @@
 ﻿import { useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 
+import FotoPicker from '../../components/v3/FotoPicker';
+import { ListaResenas, type ResenaVista } from '../../components/v3/Resenas';
 import V3Shell from '../../components/v3/V3Shell';
 import { Avatar, Estrellas, Pill } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
@@ -31,6 +33,7 @@ interface FilaArbitroProps {
   onGuardar: (patch: Partial<ArbitroV3>) => Promise<void>;
   onFijo: (torneo: string, organizador: string, nota: string) => Promise<void>;
   metricas: ReturnType<typeof metricasArbitro>;
+  resenas: ResenaVista[];
   fijos: Fijo[];
   torneos: TorneoV3[];
 }
@@ -43,6 +46,7 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
   onGuardar,
   onFijo,
   metricas,
+  resenas,
   fijos,
   torneos,
 }) => {
@@ -59,6 +63,8 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
     zona: arbitro.zona,
     experiencia: String(arbitro.experiencia ?? 0),
     tarifa: arbitro.tarifa != null ? String(arbitro.tarifa) : '',
+    clave: arbitro.clave ?? '',
+    fotoUrl: arbitro.fotoUrl ?? '',
   });
 
   const ejecutar = async (accion: () => Promise<void>) => {
@@ -81,6 +87,8 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
         zona: form.zona.trim(),
         experiencia: Number(form.experiencia) || 0,
         tarifa: form.tarifa ? Number(form.tarifa) : null,
+        clave: form.clave,
+        fotoUrl: form.fotoUrl,
       });
       setEditando(false);
     });
@@ -91,7 +99,7 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
   return (
     <article className={abierto ? 'v3-registro is-open' : 'v3-registro'}>
       <div className="v3-registro-main">
-        <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} />
+        <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} foto={arbitro.fotoUrl} />
         <div className="v3-registro-id">
           <strong>
             {arbitro.nombre} {arbitro.apellido}
@@ -178,6 +186,11 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
             </div>
             {arbitro.bio ? <p className="v3-card-sub v3-mt">{arbitro.bio}</p> : null}
 
+            <div className="v3-mt">
+              <h3 className="v3-card-title">Reseñas recibidas</h3>
+              <ListaResenas resenas={resenas} vacio="Todavía no recibió calificaciones de organizaciones." />
+            </div>
+
             <div className="v3-copy v3-mt">
               {arbitro.estado === 'aprobado' ? (
                 <button
@@ -212,6 +225,14 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
             {editando ? (
               <div className="v3-caja-edicion v3-mt">
                 <h3 className="v3-card-title">Editar árbitro</h3>
+                <div className="v3-mt">
+                  <FotoPicker
+                    valor={form.fotoUrl}
+                    nombre={form.nombre}
+                    apellido={form.apellido}
+                    onChange={(fotoUrl) => setForm((actual) => ({ ...actual, fotoUrl }))}
+                  />
+                </div>
                 <div className="v3-form v3-mt">
                   <label className="v3-field">
                     <span>Nombre</span>
@@ -264,6 +285,10 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
                       onChange={(evento) => setForm({ ...form, tarifa: evento.target.value })}
                     />
                   </label>
+                  <label className="v3-field">
+                    <span>Contraseña</span>
+                    <input value={form.clave} onChange={(evento) => setForm({ ...form, clave: evento.target.value })} />
+                  </label>
                 </div>
                 <button
                   type="button"
@@ -315,10 +340,11 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
   );
 };
 
-const AdminArbitros: React.FC = () => {
+const AdminArbitros: React.FC<{ embebido?: boolean }> = ({ embebido = false }) => {
   const {
     session,
     arbitros,
+    jornadas,
     asignaciones,
     calificaciones,
     fijos,
@@ -329,7 +355,7 @@ const AdminArbitros: React.FC = () => {
     listo,
   } = useV3();
   const [problema, setProblema] = useState('');
-  const [filtro, setFiltro] = useState<'todos' | EstadoArbitro>('pendiente');
+  const [filtro, setFiltro] = useState<'todos' | EstadoArbitro>('todos');
   const [busqueda, setBusqueda] = useState('');
   const [abierto, setAbierto] = useState<string | null>(null);
 
@@ -345,7 +371,9 @@ const AdminArbitros: React.FC = () => {
   );
 
   if (!listo) {
-    return (
+    return embebido ? (
+      <div className="v3-card">Cargando árbitros…</div>
+    ) : (
       <V3Shell rol="admin">
         <div className="v3-card">Cargando árbitros…</div>
       </V3Shell>
@@ -394,8 +422,8 @@ const AdminArbitros: React.FC = () => {
     }
   };
 
-  return (
-    <V3Shell rol="admin">
+  const contenido = (
+    <>
       <div className="v3-actions">
         <div>
           <h1 className="v3-card-title">Árbitros</h1>
@@ -459,6 +487,17 @@ const AdminArbitros: React.FC = () => {
             abierto={abierto === arbitro.id}
             onAbrir={() => setAbierto((actual) => (actual === arbitro.id ? null : arbitro.id))}
             metricas={metricasArbitro(arbitro.id, asignaciones, calificaciones)}
+            resenas={calificaciones
+              .filter((item) => item.receptorRol === 'arbitro' && item.receptorId === arbitro.id)
+              .map((item) => ({
+                id: item.id,
+                puntaje: item.puntaje,
+                comentario: item.comentario,
+                autorNombre: item.autorNombre,
+                autorRol: item.autorRol,
+                fecha: item.createdAt,
+                contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
+              }))}
             fijos={fijos.filter((fijo) => fijo.arbitroId === arbitro.id)}
             torneos={torneos}
             onEstado={(estado) => cambiarEstado(arbitro.id, estado)}
@@ -473,8 +512,10 @@ const AdminArbitros: React.FC = () => {
           </div>
         ) : null}
       </div>
-    </V3Shell>
+    </>
   );
+
+  return embebido ? contenido : <V3Shell rol="admin">{contenido}</V3Shell>;
 };
 
 export default AdminArbitros;

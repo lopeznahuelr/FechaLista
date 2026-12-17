@@ -11,6 +11,7 @@ interface V3ShellProps {
   children: ReactNode;
   actions?: ReactNode;
   compacto?: boolean;
+  sinLogo?: boolean;
 }
 
 const ETIQUETA_ROL: Record<RolShell, string> = {
@@ -20,8 +21,8 @@ const ETIQUETA_ROL: Record<RolShell, string> = {
   publico: 'FechaLista',
 };
 
-const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = false }) => {
-  const { salir, session, arbitros, organizadores } = useV3();
+const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = false, sinLogo = false }) => {
+  const { salir, session, arbitros, organizadores, postulaciones, jornadas } = useV3();
   const navigate = useNavigate();
 
   const cerrarSesion = () => {
@@ -29,9 +30,15 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
     navigate('/');
   };
 
+  const pendientesPostulaciones = postulaciones.filter((item) => {
+    if (item.estado !== 'pendiente') return false;
+    const jornada = jornadas.find((j) => j.id === item.jornadaId);
+    return Boolean(jornada && (jornada.estado === 'publicada' || jornada.estado === 'asignada'));
+  }).length;
+
   const nombreSesion =
     rol === 'admin'
-      ? session.adminNombre || 'Administrador'
+      ? ''
       : rol === 'arbitro'
         ? (() => {
             const a = arbitros.find((x) => x.id === session.arbitroId);
@@ -46,15 +53,18 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
       <IonContent fullscreen className="v3-page">
         <header className={compacto ? 'v3-top v3-top--compacto' : 'v3-top'}>
           <div className="v3-top-inner">
-            <Link to="/" className="v3-logo" aria-label="FechaLista inicio">
-              <img src="/images/FechaListaLogo.png" alt="FechaLista" />
+            <Link to="/" className={sinLogo ? 'v3-logo v3-logo--texto' : 'v3-logo'} aria-label="FechaLista inicio">
+              {sinLogo ? 'FechaLista' : <img src="/images/FechaListaLogo.png" alt="FechaLista" />}
             </Link>
             <nav className="v3-nav" aria-label="Plataforma">
               <Link to="/">Inicio</Link>
               {rol === 'admin' ? (
                 <>
                   <Link to="/admin">Panel</Link>
-                  <Link to="/admin/arbitros">Árbitros</Link>
+                  <Link to="/admin/usuarios">Usuarios</Link>
+                  <Link to="/admin/postulaciones">
+                    Postulaciones{pendientesPostulaciones ? ` (${pendientesPostulaciones})` : ''}
+                  </Link>
                   <Link to="/admin/torneos">Torneos</Link>
                   <Link to="/admin/nueva" className="v3-nav-cta">
                     + Nueva jornada
@@ -76,7 +86,7 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
                 </>
               ) : null}
               {rol === 'publico' ? <Link to="/publicar">Publicar jornada</Link> : null}
-              <span className="v3-rol" title={nombreSesion}>
+              <span className={`v3-rol v3-rol--${rol}`} title={nombreSesion}>
                 {ETIQUETA_ROL[rol]}
                 {nombreSesion && rol !== 'publico' ? ` · ${nombreSesion}` : ''}
               </span>
@@ -88,7 +98,7 @@ const V3Shell: React.FC<V3ShellProps> = ({ rol, children, actions, compacto = fa
             </nav>
           </div>
         </header>
-        <main className="v3-main">
+        <main className={`v3-main v3-main--${rol}`}>
           {actions ? <div className="v3-actions">{actions}</div> : null}
           {children}
         </main>

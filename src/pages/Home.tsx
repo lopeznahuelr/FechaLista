@@ -86,9 +86,12 @@ const Home: React.FC = () => {
     window.location.assign('/');
   };
 
-  const irAComoFunciona = () => {
-    document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const irAEmpezar = () => {
+    document.getElementById('empezar')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   };
+
+  const rolEtiqueta =
+    session.rol === 'admin' ? 'Sesión iniciada' : session.rol === 'arbitro' ? 'Árbitro' : 'Organización';
 
   // En la app nativa arrancamos directo en login; la web muestra el home público.
   if (Capacitor.isNativePlatform()) {
@@ -108,7 +111,7 @@ const Home: React.FC = () => {
                 href="#como-funciona"
                 onClick={(e) => {
                   e.preventDefault();
-                  irAComoFunciona();
+                  document.getElementById('como-funciona')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
               >
                 Cómo funciona
@@ -126,11 +129,12 @@ const Home: React.FC = () => {
               </a>
             </nav>
             <div className="home-header-actions">
-              <button type="button" className="fl-btn fl-btn--accent home-header-cta" onClick={irAComoFunciona}>
-                Empezá
-              </button>
               {session.rol ? (
                 <>
+                  <span className="home-session">
+                    <span className="home-session-hola">Hola{nombreSesion ? `, ${nombreSesion}` : ''}</span>
+                    <span className={`home-session-rol home-session-rol--${session.rol}`}>{rolEtiqueta}</span>
+                  </span>
                   <Link to={panel} className="fl-btn fl-btn--ghost home-header-cta">
                     Mi panel
                   </Link>
@@ -139,39 +143,18 @@ const Home: React.FC = () => {
                   </button>
                 </>
               ) : (
-                <Link to="/login" className="fl-btn fl-btn--primary home-header-cta">
-                  Iniciar sesión
-                </Link>
+                <>
+                  <button type="button" className="fl-btn fl-btn--accent home-header-cta" onClick={irAEmpezar}>
+                    Empezá
+                  </button>
+                  <a href="/login" className="fl-btn fl-btn--primary home-header-cta">
+                    Iniciar sesión
+                  </a>
+                </>
               )}
             </div>
           </div>
         </header>
-
-        {session.rol ? (
-          <section className="fl-container home-cuenta">
-            <div className="home-cuenta-card">
-              <div>
-                <p className="fl-eyebrow">Sesión iniciada</p>
-                <h2 className="home-cuenta-title">Hola{nombreSesion ? `, ${nombreSesion}` : ''}</h2>
-                <p className="fl-muted">
-                  Estás conectado como{' '}
-                  <strong>
-                    {session.rol === 'admin' ? 'Administrador' : session.rol === 'arbitro' ? 'Árbitro' : 'Organización'}
-                  </strong>
-                  . Desde tu panel podés gestionar todo.
-                </p>
-              </div>
-              <div className="home-cuenta-actions">
-                <Link to={panel} className="fl-btn fl-btn--primary">
-                  Ir a mi panel
-                </Link>
-                <button type="button" className="fl-btn fl-btn--ghost" onClick={cerrarSesion}>
-                  Cerrar sesión
-                </button>
-              </div>
-            </div>
-          </section>
-        ) : null}
 
         <section className="home-hero fl-container">
           <div className="home-hero-copy">
@@ -186,7 +169,7 @@ const Home: React.FC = () => {
               FechaLista conecta torneos, equipos y organizadores con árbitros disponibles para cubrir partidos,
               reemplazos y convocatorias de último momento.
             </p>
-            <div className="home-actions">
+            <div className="home-actions" id="empezar">
               <Link to="/publicar" className="fl-btn fl-btn--primary">
                 Necesito un árbitro
               </Link>
@@ -360,7 +343,7 @@ const Home: React.FC = () => {
                   </button>
                 </>
               ) : (
-                <Link to="/login">Iniciar sesión</Link>
+                <a href="/login">Iniciar sesión</a>
               )}
               <Link to="/publicar">Publicar jornada</Link>
               <Link to="/sponsors">Sponsors</Link>

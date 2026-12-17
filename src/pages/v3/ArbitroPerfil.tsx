@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
+import FotoPicker from '../../components/v3/FotoPicker';
 import V3Shell from '../../components/v3/V3Shell';
 import { Pill } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
@@ -27,6 +28,7 @@ interface FormPerfil {
   bio: string;
   disponibilidad: string[];
   tarifa: string;
+  fotoUrl: string;
 }
 
 const ArbitroPerfil: React.FC = () => {
@@ -53,6 +55,7 @@ const ArbitroPerfil: React.FC = () => {
     bio: arbitro?.bio ?? '',
     disponibilidad: arbitro?.disponibilidad ?? [],
     tarifa: arbitro?.tarifa ? String(arbitro.tarifa) : '',
+    fotoUrl: arbitro?.fotoUrl ?? '',
   }));
   const [guardando, setGuardando] = useState(false);
   const [problema, setProblema] = useState('');
@@ -121,6 +124,7 @@ const ArbitroPerfil: React.FC = () => {
       bio: form.bio.trim(),
       disponibilidad: form.disponibilidad,
       tarifa: form.tarifa ? Number(form.tarifa) : null,
+      fotoUrl: form.fotoUrl,
     };
 
     setGuardando(true);
@@ -174,6 +178,14 @@ const ArbitroPerfil: React.FC = () => {
         <section className="v3-card">
           <h2 className="v3-card-title">Cuenta y contacto</h2>
           <p className="v3-card-sub">El email y la contraseña son para iniciar sesión.</p>
+          <div className="v3-mt">
+            <FotoPicker
+              valor={form.fotoUrl}
+              nombre={form.nombre}
+              apellido={form.apellido}
+              onChange={(fotoUrl) => cambiar('fotoUrl', fotoUrl)}
+            />
+          </div>
           <div className="v3-form v3-mt">
             <label className="v3-field">
               <span>Nombre *</span>

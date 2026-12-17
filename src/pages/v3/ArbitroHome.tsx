@@ -133,6 +133,58 @@ const ArbitroHome: React.FC = () => {
         </div>
       </div>
 
+      {misPostulaciones.length ? (
+        <section className="v3-card v3-mb">
+          <div className="v3-card-head">
+            <div>
+              <h2 className="v3-card-title">Mis postulaciones</h2>
+              <p className="v3-card-sub">Seguí el estado de todas las jornadas a las que te postulaste.</p>
+            </div>
+          </div>
+          <div className="v3-stack v3-mt">
+            {[...misPostulaciones]
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+              .map((postulacion) => {
+                const jornada = jornadaDe(postulacion.jornadaId);
+                if (!jornada) return null;
+                return (
+                  <div
+                    key={postulacion.id}
+                    className="v3-jornada-foot"
+                    style={{ borderTop: 0, marginTop: 0, paddingTop: 0 }}
+                  >
+                    <div>
+                      <strong>{jornada.torneo}</strong>
+                      <p className="v3-small v3-muted">
+                        {formatearFecha(jornada.fecha)} {jornada.hora} · {jornada.cancha}
+                        {postulacion.mensaje ? ` · “${postulacion.mensaje}”` : ''}
+                      </p>
+                    </div>
+                    <div className="v3-copy">
+                      <Pill
+                        tono={
+                          postulacion.estado === 'elegida'
+                            ? 'ok'
+                            : postulacion.estado === 'pendiente'
+                              ? 'wait'
+                              : 'neutral'
+                        }
+                      >
+                        {postulacion.estado === 'elegida'
+                          ? 'Elegido'
+                          : postulacion.estado === 'pendiente'
+                            ? 'Postulación enviada'
+                            : 'No seleccionado'}
+                      </Pill>
+                      <PillJornada estado={jornada.estado} />
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </section>
+      ) : null}
+
       {pendientes.length ? (
         <section className="v3-card v3-mb">
           <h2 className="v3-card-title">Te eligieron · confirmá la jornada</h2>

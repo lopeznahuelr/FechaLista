@@ -8,6 +8,8 @@ export type EstadoJornada = 'publicada' | 'asignada' | 'confirmada' | 'realizada
 
 export type EstadoArbitro = 'pendiente' | 'aprobado' | 'rechazado' | 'suspendido';
 
+export type EstadoAdministrador = 'activo' | 'suspendido';
+
 export type EstadoPostulacion = 'pendiente' | 'elegida' | 'descartada';
 
 export type EstadoAsignacion = 'pendiente' | 'confirmada' | 'realizada' | 'ausente' | 'cancelada';
@@ -32,6 +34,7 @@ export interface ArbitroV3 {
   bio: string;
   disponibilidad: string[];
   tarifa: number | null;
+  fotoUrl: string;
   estado: EstadoArbitro;
   createdAt: string;
 }
@@ -43,6 +46,18 @@ export interface OrganizadorCuenta {
   dni: string;
   clave: string;
   whatsapp: string;
+  fotoUrl: string;
+  estado: EstadoArbitro;
+  createdAt: string;
+}
+
+export interface AdministradorCuenta {
+  id: string;
+  nombre: string;
+  email: string;
+  clave: string;
+  fotoUrl: string;
+  estado: EstadoAdministrador;
   createdAt: string;
 }
 
@@ -124,6 +139,7 @@ export interface MetricasArbitro {
 
 export interface SesionV3 {
   rol: Rol | null;
+  adminId: string | null;
   adminNombre: string;
   arbitroId: string | null;
   organizadorId: string | null;
@@ -131,11 +147,20 @@ export interface SesionV3 {
 
 export type NuevaJornada = Omit<Jornada, 'id' | 'codigo' | 'estado' | 'createdAt'>;
 
-export type NuevoArbitro = Omit<ArbitroV3, 'id' | 'createdAt' | 'estado'> & {
+export type NuevoArbitro = Omit<ArbitroV3, 'id' | 'createdAt' | 'estado' | 'fotoUrl'> & {
   estado?: EstadoArbitro;
+  fotoUrl?: string;
 };
 
-export type NuevoOrganizador = Omit<OrganizadorCuenta, 'id' | 'createdAt'>;
+export type NuevoOrganizador = Omit<OrganizadorCuenta, 'id' | 'createdAt' | 'estado' | 'fotoUrl'> & {
+  estado?: EstadoArbitro;
+  fotoUrl?: string;
+};
+
+export type NuevoAdministrador = Omit<AdministradorCuenta, 'id' | 'createdAt' | 'estado' | 'fotoUrl'> & {
+  estado?: EstadoAdministrador;
+  fotoUrl?: string;
+};
 
 export const NOMBRES_ESTADO_JORNADA: Record<EstadoJornada, string> = {
   publicada: 'Buscando árbitro',
@@ -152,9 +177,14 @@ export const NOMBRES_ESTADO_ARBITRO: Record<EstadoArbitro, string> = {
   suspendido: 'Suspendido',
 };
 
+export const NOMBRES_ESTADO_ADMINISTRADOR: Record<EstadoAdministrador, string> = {
+  activo: 'Activo',
+  suspendido: 'Suspendido',
+};
+
 export const MODALIDADES = ['Fútbol 5', 'Fútbol 6', 'Fútbol 7', 'Fútbol 8', 'Fútbol 9', 'Fútbol 11'];
 
-export const CATEGORIAS = ['Mayores', 'Sub-20', 'Sub-18', 'Sub-16', 'Sub-14', 'Femenino', 'Mixto', 'Juvenil'];
+export const CATEGORIAS = ['Libre', 'Mayores', 'Sub-20', 'Sub-18', 'Sub-16', 'Sub-14', 'Femenino', 'Mixto', 'Juvenil'];
 
 export const ZONAS = ['CABA', 'Zona Norte', 'Zona Oeste', 'Zona Sur', 'La Plata', 'Costa'];
 
@@ -185,6 +215,23 @@ export const TORNEO_OTRO = '__otro__';
 
 export function totalJornada(jornada: Pick<Jornada, 'honorarioArbitro' | 'comisionFechaLisa'>): number {
   return jornada.honorarioArbitro + jornada.comisionFechaLisa;
+}
+
+/**
+ * Una jornada pertenece a una organización si quedó vinculada por id o, en
+ * jornadas viejas cargadas antes de esa vinculación, si coinciden el nombre o
+ * el WhatsApp de contacto. Así el panel y las reseñas no quedan desfasados.
+ */
+export function perteneceAOrganizacion(
+  jornada: Pick<Jornada, 'organizadorId' | 'organizador' | 'organizadorContacto'>,
+  organizador: Pick<OrganizadorCuenta, 'id' | 'nombre' | 'whatsapp'>,
+): boolean {
+  if (jornada.organizadorId) return jornada.organizadorId === organizador.id;
+  const normalizar = (valor: string) => valor.trim().toLowerCase();
+  if (normalizar(jornada.organizador) === normalizar(organizador.nombre)) return true;
+  const contacto = jornada.organizadorContacto.trim();
+  const whatsapp = organizador.whatsapp.trim();
+  return Boolean(contacto && whatsapp && contacto === whatsapp);
 }
 
 export function formatearPesos(valor: number): string {

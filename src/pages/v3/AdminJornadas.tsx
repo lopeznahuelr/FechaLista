@@ -72,9 +72,8 @@ const AdminJornadas: React.FC = () => {
   const { session, jornadas, postulaciones, calificaciones, arbitros, listo } = useV3();
 
   const promedio = useMemo(() => {
-    const recibidas = calificaciones.filter((item) => item.receptorRol === 'arbitro');
-    if (!recibidas.length) return null;
-    return recibidas.reduce((total, item) => total + item.puntaje, 0) / recibidas.length;
+    if (!calificaciones.length) return null;
+    return calificaciones.reduce((total, item) => total + item.puntaje, 0) / calificaciones.length;
   }, [calificaciones]);
 
   if (!listo) {
@@ -144,7 +143,12 @@ const AdminJornadas: React.FC = () => {
         <div className="v3-kpi">
           <span>Postulaciones pendientes</span>
           <strong>{postulacionesPendientes}</strong>
-          <small>en jornadas abiertas</small>
+          <small>
+            en jornadas abiertas{' '}
+            <Link to="/admin/postulaciones" className="v3-link">
+              Ver todas
+            </Link>
+          </small>
         </div>
         <div className="v3-kpi">
           <span>Árbitros aprobados</span>
@@ -153,8 +157,8 @@ const AdminJornadas: React.FC = () => {
         </div>
         <div className="v3-kpi">
           <span>Calificación promedio</span>
-          <strong>{promedio === null ? '—' : promedio.toFixed(1)}</strong>
-          <small>{promedio === null ? 'sin calificaciones' : 'sobre 5 puntos'}</small>
+          <strong>{promedio === null ? '-' : promedio.toFixed(1)}</strong>
+          <small>{promedio === null ? 'sin calificaciones' : 'promedio general sobre 5'}</small>
         </div>
       </div>
 
@@ -162,8 +166,8 @@ const AdminJornadas: React.FC = () => {
         <div className="v3-alert v3-alert--info v3-mb">
           Tenés <strong>{pendientesAprobar}</strong> árbitro{pendientesAprobar === 1 ? '' : 's'} pendiente
           {pendientesAprobar === 1 ? '' : 's'} de validación.{' '}
-          <Link to="/admin/arbitros" className="v3-link">
-            Revisar árbitros
+          <Link to="/admin/usuarios?tipo=arbitros" className="v3-link">
+            Revisar usuarios
           </Link>
         </div>
       ) : null}

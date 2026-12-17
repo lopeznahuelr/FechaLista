@@ -2,8 +2,9 @@
 
 import { isSupabaseConfigured } from '../lib/supabase';
 import { dbV3, localV3 } from '../lib/v3';
-import { ADMIN_CLAVE, ADMIN_USUARIO } from '../lib/v3/config';
+import { ADMIN_INICIAL } from '../lib/v3/config';
 import type {
+  AdministradorCuenta,
   ArbitroV3,
   AsignacionV3,
   Calificacion,
@@ -11,6 +12,7 @@ import type {
   Fijo,
   Jornada,
   NuevaJornada,
+  NuevoAdministrador,
   NuevoArbitro,
   NuevoOrganizador,
   OrganizadorCuenta,
@@ -22,6 +24,7 @@ import type {
 
 interface V3State {
   session: SesionV3;
+  administradores: AdministradorCuenta[];
   arbitros: ArbitroV3[];
   organizadores: OrganizadorCuenta[];
   jornadas: Jornada[];
@@ -40,6 +43,10 @@ interface V3State {
   crearArbitro: (input: NuevoArbitro) => Promise<ArbitroV3>;
   actualizarArbitro: (arbitroId: string, patch: Partial<ArbitroV3>) => Promise<void>;
   cambiarEstadoArbitro: (arbitroId: string, estado: EstadoArbitro) => Promise<void>;
+  actualizarOrganizador: (organizadorId: string, patch: Partial<OrganizadorCuenta>) => Promise<void>;
+  cambiarEstadoOrganizador: (organizadorId: string, estado: EstadoArbitro) => Promise<void>;
+  crearAdministrador: (input: NuevoAdministrador) => Promise<AdministradorCuenta>;
+  actualizarAdministrador: (administradorId: string, patch: Partial<AdministradorCuenta>) => Promise<void>;
   crearJornada: (input: NuevaJornada) => Promise<Jornada>;
   postularse: (jornadaId: string, mensaje: string) => Promise<void>;
   elegir: (jornadaId: string, postulacionId: string) => Promise<void>;
@@ -58,8 +65,32 @@ function normalizar(valor: string): string {
   return valor.trim().toLowerCase();
 }
 
+function administradorSemilla(): AdministradorCuenta {
+  return {
+    ...ADMIN_INICIAL,
+    fotoUrl: '',
+    estado: 'activo',
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/**
+ * Lee las cuentas de administrador. Si la migración todavía no está aplicada
+ * (o la tabla quedó vacía), mantiene el acceso de la cuenta inicial para no
+ * dejar el panel bloqueado.
+ */
+async function cargarAdministradores(): Promise<AdministradorCuenta[]> {
+  try {
+    const lista = await dbV3.listAdministradores();
+    return lista.length ? lista : [administradorSemilla()];
+  } catch {
+    return [administradorSemilla()];
+  }
+}
+
 export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<SesionV3>(() => localV3.getSession());
+  const [administradores, setAdministradores] = useState<AdministradorCuenta[]>([]);
   const [arbitros, setArbitros] = useState<ArbitroV3[]>([]);
   const [organizadores, setOrganizadores] = useState<OrganizadorCuenta[]>([]);
   const [jornadas, setJornadas] = useState<Jornada[]>([]);
@@ -73,7 +104,8 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const refresh = useCallback(async () => {
     try {
-      const [arb, org, jor, pos, asi, cal, fij, tor] = await Promise.all([
+      const [adm, arb, org, jor, pos, asi, cal, fij, tor] = await Promise.all([
+        cargarAdministradores(),
         dbV3.listArbitros(),
         dbV3.listOrganizadores(),
         dbV3.listJornadas(),
@@ -85,6 +117,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
         // con el selector manual ("Otro").
         dbV3.listTorneos().catch(() => []),
       ]);
+      setAdministradores(adm);
       setArbitros(arb);
       setOrganizadores(org);
       setJornadas(jor);
@@ -93,6 +126,25 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       setCalificaciones(cal);
       setFijos(fij);
       setTorneos(tor);
+
+      // Mantiene la sesión del administrador al día (nombre editado o cuenta
+      // suspendida) y migra sesiones viejas que no tenían adminId.
+      const sesionActual = localV3.getSession();
+      if (sesionActual.rol === 'admin') {
+        const admin =
+          adm.find((item) => item.id === sesionActual.adminId) ??
+          adm.find(
+            (item) =>
+              normalizar(item.email) === normalizar(sesionActual.adminNombre) ||
+              normalizar(item.nombre) === normalizar(sesionActual.adminNombre),
+          );
+        if (!admin || admin.estado !== 'activo') {
+          localV3.setSession({ rol: null, adminId: null, adminNombre: '', arbitroId: null, organizadorId: null });
+        } else if (admin.id !== sesionActual.adminId || admin.nombre !== sesionActual.adminNombre) {
+          localV3.setSession({ adminId: admin.id, adminNombre: admin.nombre });
+        }
+      }
+
       setError(null);
     } catch (problema) {
       setError(problema instanceof Error ? problema.message : 'No pudimos leer los datos.');
@@ -125,9 +177,21 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     const c = clave;
     if (!u || !c) return { ok: false, error: 'Completá usuario y contraseña.' };
 
-    if (normalizar(u) === normalizar(ADMIN_USUARIO) && c === ADMIN_CLAVE) {
+    const admins = await cargarAdministradores();
+    setAdministradores(admins);
+    const admin = admins.find((item) => normalizar(item.email) === normalizar(u) && item.clave === c);
+    if (admin) {
+      if (admin.estado !== 'activo') {
+        return { ok: false, error: 'Tu cuenta de administrador está suspendida. Contactá a otro administrador.' };
+      }
       setSession(
-        localV3.setSession({ rol: 'admin', adminNombre: ADMIN_USUARIO, arbitroId: null, organizadorId: null }),
+        localV3.setSession({
+          rol: 'admin',
+          adminId: admin.id,
+          adminNombre: admin.nombre,
+          arbitroId: null,
+          organizadorId: null,
+        }),
       );
       return { ok: true, rol: 'admin' as const };
     }
@@ -139,13 +203,41 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
     const org = orgs.find((o) => normalizar(o.email) === normalizar(u) && o.clave === c);
     if (org) {
-      setSession(localV3.setSession({ rol: 'organizador', adminNombre: '', arbitroId: null, organizadorId: org.id }));
+      if (org.estado !== 'aprobado') {
+        return {
+          ok: false,
+          error:
+            org.estado === 'pendiente'
+              ? 'Tu cuenta de organización está pendiente de aprobación. Un administrador tiene que habilitarla.'
+              : 'Tu cuenta de organización no está habilitada. Contactá al administrador.',
+        };
+      }
+      setSession(
+        localV3.setSession({
+          rol: 'organizador',
+          adminId: null,
+          adminNombre: '',
+          arbitroId: null,
+          organizadorId: org.id,
+        }),
+      );
       return { ok: true, rol: 'organizador' as const };
     }
 
     const arb = arbs.find((a) => normalizar(a.email) === normalizar(u) && (a.clave ?? '') === c);
     if (arb) {
-      setSession(localV3.setSession({ rol: 'arbitro', adminNombre: '', arbitroId: arb.id, organizadorId: null }));
+      if (arb.estado === 'rechazado' || arb.estado === 'suspendido') {
+        return { ok: false, error: 'Tu perfil de árbitro no está habilitado. Contactá al administrador.' };
+      }
+      setSession(
+        localV3.setSession({
+          rol: 'arbitro',
+          adminId: null,
+          adminNombre: '',
+          arbitroId: arb.id,
+          organizadorId: null,
+        }),
+      );
       return { ok: true, rol: 'arbitro' as const };
     }
 
@@ -154,8 +246,8 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
 
   const registrarOrganizador = useCallback(
     async (input: NuevoOrganizador) => {
+      // La cuenta queda pendiente de aprobación y no inicia sesión todavía.
       const org = await dbV3.crearOrganizador(input);
-      setSession(localV3.setSession({ rol: 'organizador', adminNombre: '', arbitroId: null, organizadorId: org.id }));
       await refresh();
       return org;
     },
@@ -163,13 +255,21 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   );
 
   const salir = useCallback(() => {
-    setSession(localV3.setSession({ rol: null, adminNombre: '', arbitroId: null, organizadorId: null }));
+    setSession(localV3.setSession({ rol: null, adminId: null, adminNombre: '', arbitroId: null, organizadorId: null }));
   }, []);
 
   const crearArbitro = useCallback(
     async (input: NuevoArbitro) => {
       const arbitro = await dbV3.crearArbitro(input);
-      setSession(localV3.setSession({ rol: 'arbitro', arbitroId: arbitro.id, adminNombre: '', organizadorId: null }));
+      setSession(
+        localV3.setSession({
+          rol: 'arbitro',
+          adminId: null,
+          arbitroId: arbitro.id,
+          adminNombre: '',
+          organizadorId: null,
+        }),
+      );
       await refresh();
       return arbitro;
     },
@@ -190,6 +290,51 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       await refresh();
     },
     [refresh],
+  );
+
+  const actualizarOrganizador = useCallback(
+    async (organizadorId: string, patch: Partial<OrganizadorCuenta>) => {
+      await dbV3.actualizarOrganizador(organizadorId, patch);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const cambiarEstadoOrganizador = useCallback(
+    async (organizadorId: string, estado: EstadoArbitro) => {
+      await dbV3.cambiarEstadoOrganizador(organizadorId, estado);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const crearAdministrador = useCallback(
+    async (input: NuevoAdministrador) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede crear otros administradores.');
+      const administrador = await dbV3.crearAdministrador(input);
+      await refresh();
+      return administrador;
+    },
+    [refresh, session.rol],
+  );
+
+  const actualizarAdministrador = useCallback(
+    async (administradorId: string, patch: Partial<AdministradorCuenta>) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede editar otras cuentas.');
+      if (administradorId === session.adminId && patch.estado === 'suspendido') {
+        throw new Error('No podés suspender tu propia cuenta.');
+      }
+      if (patch.estado === 'suspendido') {
+        const objetivo = administradores.find((item) => item.id === administradorId);
+        const activos = administradores.filter((item) => item.estado === 'activo');
+        if (objetivo?.estado === 'activo' && activos.length <= 1) {
+          throw new Error('Tiene que quedar al menos un administrador activo.');
+        }
+      }
+      await dbV3.actualizarAdministrador(administradorId, patch);
+      await refresh();
+    },
+    [administradores, refresh, session.adminId, session.rol],
   );
 
   const crearJornada = useCallback(
@@ -283,6 +428,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const value = useMemo<V3State>(
     () => ({
       session,
+      administradores,
       arbitros,
       organizadores,
       jornadas,
@@ -301,6 +447,10 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       crearArbitro,
       actualizarArbitro,
       cambiarEstadoArbitro,
+      actualizarOrganizador,
+      cambiarEstadoOrganizador,
+      crearAdministrador,
+      actualizarAdministrador,
       crearJornada,
       postularse,
       elegir,
@@ -314,6 +464,7 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     }),
     [
       session,
+      administradores,
       arbitros,
       organizadores,
       jornadas,
@@ -331,6 +482,10 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       crearArbitro,
       actualizarArbitro,
       cambiarEstadoArbitro,
+      actualizarOrganizador,
+      cambiarEstadoOrganizador,
+      crearAdministrador,
+      actualizarAdministrador,
       crearJornada,
       postularse,
       elegir,

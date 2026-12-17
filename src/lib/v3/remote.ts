@@ -1,6 +1,7 @@
 ﻿import { supabase } from '../supabase';
 
 import type {
+  AdministradorCuenta,
   ArbitroV3,
   AsignacionV3,
   Calificacion,
@@ -8,6 +9,7 @@ import type {
   Fijo,
   Jornada,
   NuevaJornada,
+  NuevoAdministrador,
   NuevoArbitro,
   NuevoOrganizador,
   OrganizadorCuenta,
@@ -26,6 +28,16 @@ import { generarCodigo } from './types';
  * (postular, elegir, confirmar, cerrar y calificar) usan RPC.
  */
 
+interface AdministradorRow {
+  id: string;
+  nombre: string;
+  email: string;
+  clave: string;
+  foto_url?: string | null;
+  estado: AdministradorCuenta['estado'];
+  created_at: string;
+}
+
 interface ArbitroRow {
   id: string;
   nombre: string;
@@ -42,6 +54,7 @@ interface ArbitroRow {
   bio: string | null;
   disponibilidad: string[] | null;
   tarifa: number | null;
+  foto_url?: string | null;
   estado: EstadoArbitro;
   created_at: string;
 }
@@ -76,6 +89,8 @@ interface OrganizadorRow {
   dni: string | null;
   clave: string;
   whatsapp: string | null;
+  foto_url?: string | null;
+  estado: EstadoArbitro | null;
   created_at: string;
 }
 
@@ -138,6 +153,46 @@ function checkEscritura(error: { code?: string; message: string } | null, contex
   throw new Error(`${contexto}: ${error.message}`);
 }
 
+function mapAdministrador(row: AdministradorRow): AdministradorCuenta {
+  return {
+    id: row.id,
+    nombre: row.nombre,
+    email: row.email,
+    clave: row.clave,
+    fotoUrl: row.foto_url ?? '',
+    estado: row.estado,
+    createdAt: row.created_at,
+  };
+}
+
+async function emailLibre(
+  email: string,
+  excepto?: { tabla: 'administradores' | 'organizadores' | 'arbitros'; id?: string },
+): Promise<void> {
+  const normalizado = email.trim().toLowerCase();
+  if (!normalizado) throw new Error('El email es obligatorio.');
+  const consultar = (tabla: 'administradores' | 'organizadores' | 'arbitros') => {
+    const nombreTabla =
+      tabla === 'administradores'
+        ? 'v3_administradores'
+        : tabla === 'organizadores'
+          ? 'v3_organizadores'
+          : 'v3_arbitros';
+    let consulta = client().from(nombreTabla).select('id').eq('email', normalizado).limit(1);
+    if (excepto?.tabla === tabla && excepto.id) consulta = consulta.neq('id', excepto.id);
+    return consulta;
+  };
+  const resultados = await Promise.all([
+    consultar('administradores'),
+    consultar('organizadores'),
+    consultar('arbitros'),
+  ]);
+  for (const resultado of resultados) check(resultado.error, 'No se pudo verificar el email');
+  if (resultados.some((resultado) => (resultado.data ?? []).length > 0)) {
+    throw new Error('Ya existe una cuenta con ese email.');
+  }
+}
+
 function mapArbitro(row: ArbitroRow): ArbitroV3 {
   return {
     id: row.id,
@@ -155,6 +210,7 @@ function mapArbitro(row: ArbitroRow): ArbitroV3 {
     bio: row.bio ?? '',
     disponibilidad: row.disponibilidad ?? [],
     tarifa: row.tarifa,
+    fotoUrl: row.foto_url ?? '',
     estado: row.estado,
     createdAt: row.created_at,
   };
@@ -193,6 +249,8 @@ function mapOrganizador(row: OrganizadorRow): OrganizadorCuenta {
     dni: row.dni ?? '',
     clave: row.clave,
     whatsapp: row.whatsapp ?? '',
+    fotoUrl: row.foto_url ?? '',
+    estado: row.estado ?? 'pendiente',
     createdAt: row.created_at,
   };
 }
@@ -253,11 +311,60 @@ function mapTorneo(row: TorneoRow): TorneoV3 {
 
 export const remoteV3 = {
   getSession(): SesionV3 {
-    return { rol: null, adminNombre: '', arbitroId: null, organizadorId: null };
+    return { rol: null, adminId: null, adminNombre: '', arbitroId: null, organizadorId: null };
   },
 
   setSession(_patch: Partial<SesionV3>): SesionV3 {
     throw new Error('La sesión se guarda en el dispositivo.');
+  },
+
+  async listAdministradores(): Promise<AdministradorCuenta[]> {
+    const { data, error } = await client().from('v3_administradores').select('*').order('created_at');
+    check(error, 'No se pudieron leer los administradores');
+    return ((data ?? []) as AdministradorRow[]).map(mapAdministrador);
+  },
+
+  async crearAdministrador(input: NuevoAdministrador): Promise<AdministradorCuenta> {
+    const nombre = input.nombre.trim();
+    if (!nombre) throw new Error('El nombre es obligatorio.');
+    if (!input.clave) throw new Error('La contraseña es obligatoria.');
+    await emailLibre(input.email);
+    const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    const { data, error } = await client()
+      .from('v3_administradores')
+      .insert({
+        id,
+        nombre,
+        email: input.email.trim().toLowerCase(),
+        clave: input.clave,
+        ...(input.fotoUrl ? { foto_url: input.fotoUrl } : {}),
+        ...(input.estado ? { estado: input.estado } : {}),
+      })
+      .select('*')
+      .single();
+    checkEscritura(error, 'No se pudo crear el administrador');
+    return mapAdministrador(data as AdministradorRow);
+  },
+
+  async actualizarAdministrador(administradorId: string, patch: Partial<AdministradorCuenta>): Promise<void> {
+    const cambios: Record<string, unknown> = {};
+    if (patch.nombre !== undefined) {
+      const nombre = patch.nombre.trim();
+      if (!nombre) throw new Error('El nombre es obligatorio.');
+      cambios.nombre = nombre;
+    }
+    if (patch.email !== undefined) {
+      await emailLibre(patch.email, { tabla: 'administradores', id: administradorId });
+      cambios.email = patch.email.trim().toLowerCase();
+    }
+    if (patch.clave !== undefined) {
+      if (!patch.clave) throw new Error('La contraseña es obligatoria.');
+      cambios.clave = patch.clave;
+    }
+    if (patch.fotoUrl !== undefined) cambios.foto_url = patch.fotoUrl || null;
+    if (patch.estado !== undefined) cambios.estado = patch.estado;
+    const { error } = await client().from('v3_administradores').update(cambios).eq('id', administradorId);
+    checkEscritura(error, 'No se pudo actualizar el administrador');
   },
 
   async listArbitros(): Promise<ArbitroV3[]> {
@@ -286,6 +393,7 @@ export const remoteV3 = {
         bio: input.bio || null,
         disponibilidad: input.disponibilidad,
         tarifa: input.tarifa,
+        ...(input.fotoUrl ? { foto_url: input.fotoUrl } : {}),
         ...(input.estado ? { estado: input.estado } : {}),
       })
       .select('*')
@@ -310,6 +418,7 @@ export const remoteV3 = {
     if (patch.bio !== undefined) cambios.bio = patch.bio || null;
     if (patch.disponibilidad !== undefined) cambios.disponibilidad = patch.disponibilidad;
     if (patch.tarifa !== undefined) cambios.tarifa = patch.tarifa;
+    if (patch.fotoUrl !== undefined) cambios.foto_url = patch.fotoUrl || null;
     if (patch.estado !== undefined) cambios.estado = patch.estado;
     const { error } = await client().from('v3_arbitros').update(cambios).eq('id', arbitroId);
     checkEscritura(error, 'No se pudo actualizar el perfil del árbitro');
@@ -491,11 +600,31 @@ export const remoteV3 = {
         dni: input.dni.trim(),
         clave: input.clave,
         whatsapp: input.whatsapp?.trim() || null,
+        ...(input.fotoUrl ? { foto_url: input.fotoUrl } : {}),
       })
       .select('*')
       .single();
     checkEscritura(error, 'No se pudo crear la cuenta de organización');
     return mapOrganizador(data as OrganizadorRow);
+  },
+
+  async actualizarOrganizador(organizadorId: string, patch: Partial<OrganizadorCuenta>): Promise<void> {
+    const cambios: Record<string, unknown> = {};
+    if (patch.nombre !== undefined) cambios.nombre = patch.nombre.trim();
+    if (patch.email !== undefined) cambios.email = patch.email.trim().toLowerCase();
+    if (patch.dni !== undefined) cambios.dni = patch.dni.trim();
+    if (patch.clave !== undefined) cambios.clave = patch.clave;
+    if (patch.whatsapp !== undefined) cambios.whatsapp = patch.whatsapp.trim() || null;
+    if (patch.fotoUrl !== undefined) cambios.foto_url = patch.fotoUrl || null;
+    if (patch.estado !== undefined) cambios.estado = patch.estado;
+
+    const { error } = await client().from('v3_organizadores').update(cambios).eq('id', organizadorId);
+    checkEscritura(error, 'No se pudo actualizar la organización');
+  },
+
+  async cambiarEstadoOrganizador(organizadorId: string, estado: EstadoArbitro): Promise<void> {
+    const { error } = await client().from('v3_organizadores').update({ estado }).eq('id', organizadorId);
+    checkEscritura(error, 'No se pudo actualizar el estado de la organización');
   },
 
   async listFijos(): Promise<Fijo[]> {

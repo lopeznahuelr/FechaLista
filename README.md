@@ -20,7 +20,7 @@ Abrir `http://localhost:5173`.
 
 | Rol           | Acceso                                                                                              |
 | ------------- | --------------------------------------------------------------------------------------------------- |
-| Administrador | Usuario y contraseña fijos de esta etapa (ver `src/lib/v3/config.ts`)                               |
+| Administrador | Cuenta guardada en `v3_administradores`; se crea y edita desde Usuarios > Administradores. La cuenta inicial es `Administrador` / `Admin.@1234` |
 | Organización  | Se registra desde `/login?modo=organizador`                                                         |
 | Árbitro       | Crea su perfil en `/arbitro/perfil?nuevo=1` y queda pendiente hasta que un administrador lo aprueba |
 
@@ -73,6 +73,9 @@ Si la base ya tenía las tablas `v3_*`, ejecutar en el SQL Editor:
 supabase/migration-unificar.sql   (si todavía no se aplicó)
 supabase/migration-dni.sql        (DNI, email obligatorio y publicación de jornadas)
 supabase/migration-torneos.sql    (catálogo de torneos administrado desde el panel)
+supabase/migration-organizadores.sql
+supabase/migration-fotos-perfil.sql
+supabase/migration-administradores.sql (cuentas de administrador y cuenta inicial)
 ```
 
 La app no puede ejecutar SQL por su cuenta: la migración se aplica desde el

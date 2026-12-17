@@ -29,6 +29,7 @@ create table if not exists public.v3_arbitros (
   bio text,
   disponibilidad text[] not null default '{}',
   tarifa integer,
+  foto_url text,
   estado text not null default 'pendiente'
     check (estado in ('pendiente', 'aprobado', 'rechazado', 'suspendido')),
   created_at timestamptz not null default now()
@@ -46,8 +47,29 @@ create table if not exists public.v3_organizadores (
   dni text not null unique,
   clave text not null,
   whatsapp text,
+  foto_url text,
+  estado text not null default 'pendiente'
+    check (estado in ('pendiente', 'aprobado', 'rechazado', 'suspendido')),
   created_at timestamptz not null default now()
 );
+
+-- ---------------------------------------------------------------------------
+-- Administradores (cuentas con acceso al panel)
+-- ---------------------------------------------------------------------------
+create table if not exists public.v3_administradores (
+  id uuid primary key default gen_random_uuid(),
+  nombre text not null,
+  email text not null unique,
+  clave text not null,
+  foto_url text,
+  estado text not null default 'activo'
+    check (estado in ('activo', 'suspendido')),
+  created_at timestamptz not null default now()
+);
+
+insert into public.v3_administradores (nombre, email, clave)
+select 'Administrador', 'administrador', 'Admin.@1234'
+where not exists (select 1 from public.v3_administradores);
 
 -- ---------------------------------------------------------------------------
 -- Torneos (catálogo administrado desde el panel)
@@ -520,6 +542,7 @@ $$;
 -- ---------------------------------------------------------------------------
 alter table public.v3_arbitros enable row level security;
 alter table public.v3_organizadores enable row level security;
+alter table public.v3_administradores enable row level security;
 alter table public.v3_torneos enable row level security;
 alter table public.v3_jornadas enable row level security;
 alter table public.v3_postulaciones enable row level security;
@@ -549,6 +572,18 @@ create policy v3_organizadores_insert on public.v3_organizadores
 
 drop policy if exists v3_organizadores_update on public.v3_organizadores;
 create policy v3_organizadores_update on public.v3_organizadores
+  for update to anon, authenticated using (true) with check (true);
+
+drop policy if exists v3_administradores_select on public.v3_administradores;
+create policy v3_administradores_select on public.v3_administradores
+  for select to anon, authenticated using (true);
+
+drop policy if exists v3_administradores_insert on public.v3_administradores;
+create policy v3_administradores_insert on public.v3_administradores
+  for insert to anon, authenticated with check (true);
+
+drop policy if exists v3_administradores_update on public.v3_administradores;
+create policy v3_administradores_update on public.v3_administradores
   for update to anon, authenticated using (true) with check (true);
 
 drop policy if exists v3_torneos_select on public.v3_torneos;
@@ -591,9 +626,10 @@ create policy v3_fijos_select on public.v3_fijos
 -- Permisos
 -- ---------------------------------------------------------------------------
 grant usage on schema public to anon, authenticated;
-grant select on public.v3_arbitros, public.v3_organizadores, public.v3_jornadas, public.v3_postulaciones,
-  public.v3_asignaciones, public.v3_calificaciones, public.v3_fijos to anon, authenticated;
-grant insert, update on public.v3_arbitros, public.v3_organizadores, public.v3_jornadas to anon, authenticated;
+grant select on public.v3_arbitros, public.v3_organizadores, public.v3_administradores, public.v3_jornadas,
+  public.v3_postulaciones, public.v3_asignaciones, public.v3_calificaciones, public.v3_fijos to anon, authenticated;
+grant insert, update on public.v3_arbitros, public.v3_organizadores, public.v3_jornadas, public.v3_administradores
+  to anon, authenticated;
 grant select, insert on public.v3_torneos to anon, authenticated;
 
 grant execute on function public.v3_postularse(uuid, uuid, text) to anon, authenticated;

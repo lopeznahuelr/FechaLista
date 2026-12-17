@@ -1,8 +1,9 @@
 ﻿import { Link, useParams } from 'react-router-dom';
 
 import CalificarForm from '../../components/v3/CalificarForm';
+import { ListaResenas } from '../../components/v3/Resenas';
 import V3Shell from '../../components/v3/V3Shell';
-import { Estrellas, Pill, PillJornada, Vacio } from '../../components/v3/ui';
+import { Avatar, Estrellas, Pill, PillJornada, Vacio } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
 import {
   formatearFecha,
@@ -125,9 +126,7 @@ const JornadaPublica: React.FC = () => {
             {arbitro && asignacion ? (
               <>
                 <div className="v3-arbitro-row v3-mt">
-                  <span className="v3-avatar">
-                    {`${arbitro.nombre.charAt(0)}${arbitro.apellido.charAt(0)}`.toUpperCase()}
-                  </span>
+                  <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} foto={arbitro.fotoUrl} />
                   <div className="v3-arbitro-info">
                     <strong>
                       {arbitro.nombre} {arbitro.apellido}
@@ -176,6 +175,28 @@ const JornadaPublica: React.FC = () => {
               </p>
             )}
           </section>
+
+          {arbitro ? (
+            <section className="v3-card">
+              <h2 className="v3-card-title">Reseñas del árbitro</h2>
+              <div className="v3-mt">
+                <ListaResenas
+                  resenas={calificaciones
+                    .filter((item) => item.receptorRol === 'arbitro' && item.receptorId === arbitro.id)
+                    .map((item) => ({
+                      id: item.id,
+                      puntaje: item.puntaje,
+                      comentario: item.comentario,
+                      autorNombre: item.autorNombre,
+                      autorRol: item.autorRol,
+                      fecha: item.createdAt,
+                      contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
+                    }))}
+                  vacio="Todavía no tiene reseñas de organizaciones."
+                />
+              </div>
+            </section>
+          ) : null}
 
           <div className="v3-alert v3-alert--info">
             Guardá este link: es tu acceso a la jornada, sin usuario ni contraseña.
