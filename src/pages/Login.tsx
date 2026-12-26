@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 
 import V3Shell from '../components/v3/V3Shell';
 import { useV3 } from '../context/V3Context';
@@ -21,13 +21,14 @@ const Login: React.FC = () => {
   const [orgDni, setOrgDni] = useState('');
   const [orgWhatsapp, setOrgWhatsapp] = useState('');
   const [orgClave, setOrgClave] = useState('');
+  const [orgAcepta, setOrgAcepta] = useState(false);
   const [problemaOrg, setProblemaOrg] = useState('');
   const [avisoOrg, setAvisoOrg] = useState('');
   const [creandoOrg, setCreandoOrg] = useState(false);
 
   const destino = useMemo(() => {
     if (session.rol === 'admin') return '/admin';
-    if (session.rol === 'arbitro') return '/arbitro';
+    if (session.rol === 'arbitro') return '/arbitro/disponibles';
     if (session.rol === 'organizador') return '/organizador';
     return null;
   }, [session.rol]);
@@ -70,6 +71,10 @@ const Login: React.FC = () => {
       setProblemaOrg('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
+    if (!orgAcepta) {
+      setProblemaOrg('Tenés que aceptar los términos y condiciones para crear tu cuenta.');
+      return;
+    }
     setCreandoOrg(true);
     try {
       await registrarOrganizador({
@@ -82,6 +87,7 @@ const Login: React.FC = () => {
       setAvisoOrg('Cuenta creada. Queda pendiente hasta que un administrador la apruebe.');
       setModoOrg('login');
       setOrgClave('');
+      setOrgAcepta(false);
     } catch (err) {
       setProblemaOrg(err instanceof Error ? err.message : 'No se pudo crear la cuenta.');
     } finally {
@@ -190,6 +196,21 @@ const Login: React.FC = () => {
                       autoComplete="new-password"
                     />
                   </label>
+                  <div className="v3-terminos-acepto">
+                    <label className="v3-check">
+                      <input
+                        type="checkbox"
+                        checked={orgAcepta}
+                        onChange={(evento) => setOrgAcepta(evento.target.checked)}
+                        aria-label="Acepto los términos y condiciones"
+                      />
+                      Acepto los
+                    </label>
+                    <Link to="/terminos" target="_blank" rel="noopener noreferrer" className="v3-link">
+                      términos y condiciones
+                    </Link>
+                    <span className="v3-muted">*</span>
+                  </div>
                   <button type="submit" className="v3-btn v3-btn--primary v3-btn--block" disabled={creandoOrg}>
                     {creandoOrg ? 'Creando cuenta…' : 'Crear cuenta'}
                   </button>

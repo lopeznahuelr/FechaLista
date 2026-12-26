@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 
 import FotoPicker from '../../components/v3/FotoPicker';
 import V3Shell from '../../components/v3/V3Shell';
@@ -235,6 +235,7 @@ const AdminAdministradores: React.FC<{ embebido?: boolean }> = ({ embebido = fal
   const [abierto, setAbierto] = useState<string | null>(null);
   const [mostrarAlta, setMostrarAlta] = useState(false);
   const [guardandoAlta, setGuardandoAlta] = useState(false);
+  const [altaAceptaTerminos, setAltaAceptaTerminos] = useState(false);
   const [nuevo, setNuevo] = useState({
     nombre: '',
     email: '',
@@ -292,6 +293,10 @@ const AdminAdministradores: React.FC<{ embebido?: boolean }> = ({ embebido = fal
       setProblema('La contraseña debe tener al menos 6 caracteres.');
       return;
     }
+    if (!altaAceptaTerminos) {
+      setProblema('Confirmá que la persona aceptó los términos y condiciones.');
+      return;
+    }
     setGuardandoAlta(true);
     try {
       await crearAdministrador({
@@ -301,6 +306,7 @@ const AdminAdministradores: React.FC<{ embebido?: boolean }> = ({ embebido = fal
         fotoUrl: nuevo.fotoUrl,
       });
       setNuevo({ nombre: '', email: '', clave: '', fotoUrl: '' });
+      setAltaAceptaTerminos(false);
       setMostrarAlta(false);
       setAviso('Administrador creado.');
     } catch (error) {
@@ -386,6 +392,21 @@ const AdminAdministradores: React.FC<{ embebido?: boolean }> = ({ embebido = fal
                 autoComplete="new-password"
               />
             </label>
+            <div className="v3-terminos-acepto v3-field--ancho">
+              <label className="v3-check">
+                <input
+                  type="checkbox"
+                  checked={altaAceptaTerminos}
+                  onChange={(evento) => setAltaAceptaTerminos(evento.target.checked)}
+                  aria-label="Confirmo que la persona aceptó los términos y condiciones"
+                />
+                La persona aceptó los
+              </label>
+              <Link to="/terminos" target="_blank" rel="noopener noreferrer" className="v3-link">
+                términos y condiciones
+              </Link>
+              <span className="v3-muted">*</span>
+            </div>
             <div className="v3-copy v3-field--ancho">
               <button type="submit" className="v3-btn v3-btn--primary" disabled={guardandoAlta}>
                 {guardandoAlta ? 'Creando…' : 'Crear administrador'}

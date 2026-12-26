@@ -8,7 +8,13 @@ export interface ResenaVista {
   comentario: string;
   autorNombre: string;
   autorRol: AutorCalificacion;
+  /** Las calificaciones recibidas se muestran sin identificar a quien las escribió. */
+  anonima?: boolean;
+  /** Oculta por completo la línea de autor (pantalla de calificaciones del árbitro). */
+  ocultarAutor?: boolean;
   fecha: string;
+  /** Fecha aproximada visible (ej. "Diciembre de 2026") para reseñas anónimas. */
+  fechaTexto?: string;
   contexto?: string;
 }
 
@@ -19,18 +25,20 @@ const ETIQUETA_AUTOR: Record<AutorCalificacion, string> = {
 
 export const ResenaCard: React.FC<{ resena: ResenaVista }> = ({ resena }) => (
   <article className="v3-resena">
-    <div className="v3-resena-top">
-      <div>
-        <strong>{resena.autorNombre || 'Sin nombre'}</strong>
-        <span className="v3-resena-rol">{ETIQUETA_AUTOR[resena.autorRol]}</span>
-      </div>
+    <div className={resena.ocultarAutor ? 'v3-resena-top v3-resena-top--sin-autor' : 'v3-resena-top'}>
+      {resena.ocultarAutor ? null : (
+        <div>
+          <strong>{resena.anonima ? 'Anónima' : resena.autorNombre || 'Sin nombre'}</strong>
+          {!resena.anonima ? <span className="v3-resena-rol">{ETIQUETA_AUTOR[resena.autorRol]}</span> : null}
+        </div>
+      )}
       <Estrellas valor={resena.puntaje} />
     </div>
     <p className={resena.comentario ? 'v3-resena-texto' : 'v3-resena-texto v3-muted'}>
       {resena.comentario || 'Sin comentario.'}
     </p>
     <p className="v3-small v3-muted">
-      {formatearFecha(resena.fecha.slice(0, 10))}
+      {resena.fechaTexto ?? formatearFecha(resena.fecha.slice(0, 10))}
       {resena.contexto ? ` · ${resena.contexto}` : ''}
     </p>
   </article>

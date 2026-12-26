@@ -1,9 +1,23 @@
 ﻿import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 
+import PartidosEditor from '../../components/v3/PartidosEditor';
+import SedePicker from '../../components/v3/SedePicker';
 import V3Shell from '../../components/v3/V3Shell';
 import { useV3 } from '../../context/V3Context';
-import { CATEGORIAS, MODALIDADES, TORNEO_OTRO, formatearPesos, type NuevaJornada } from '../../lib/v3/types';
+import {
+  TORNEO_OTRO,
+  direccionCompleta,
+  formatearPesos,
+  partidoNuevo,
+  totalJornada,
+  validarTorneoPublicacion,
+  type NuevaJornada,
+  type NuevaSede,
+  type NuevoPartido,
+  type Sede,
+} from '../../lib/v3/types';
+import { normalizarProvincia } from '../../lib/v3/ubicaciones';
 
 function fechaPorDefecto(dias = 5): string {
   const fecha = new Date();
@@ -11,28 +25,34 @@ function fechaPorDefecto(dias = 5): string {
   return fecha.toISOString().slice(0, 10);
 }
 
+const PRIMER_PARTIDO: NuevoPartido = { ...partidoNuevo('09:40', 1), categoria: 'Juvenil' };
+
 const AdminJornadaNueva: React.FC = () => {
-  const { session, arbitros, fijos, torneos, crearJornada, listo } = useV3();
+  const { session, arbitros, fijos, torneos, sedes, crearJornada, listo } = useV3();
   const navigate = useNavigate();
 
   const [form, setForm] = useState<NuevaJornada>({
+    torneoId: null,
     torneo: '',
-    organizador: '',
-    organizadorContacto: '',
     organizadorId: null,
     fecha: fechaPorDefecto(),
-    hora: '09:40',
-    zona: 'Mataderos, CABA',
-    cancha: '',
-    modalidad: 'Fútbol 5',
-    categoria: 'Juvenil',
-    cantidadPartidos: 5,
-    duracionMin: 50,
+    hora: PRIMER_PARTIDO.hora,
+    cancha: PRIMER_PARTIDO.cancha,
+    modalidad: PRIMER_PARTIDO.modalidad,
+    tipoTorneo: PRIMER_PARTIDO.tipoTorneo,
+    categoria: PRIMER_PARTIDO.categoria,
+    cantidadPartidos: 1,
+    duracionMin: PRIMER_PARTIDO.duracionMin,
+    sedeId: null,
+    sedeNombre: '',
+    direccion: '',
     honorarioArbitro: 75000,
     comisionFechaLisa: 5000,
     urgencia: false,
     observaciones: '',
+    partidos: [PRIMER_PARTIDO],
   });
+  const [sedeEfimera, setSedeEfimera] = useState<NuevaSede | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [problema, setProblema] = useState('');
   const [torneoOtro, setTorneoOtro] = useState(false);
@@ -64,28 +84,53 @@ const AdminJornadaNueva: React.FC = () => {
       setProblema(torneoOtro ? 'Completá el nombre del torneo temporal.' : 'Elegí un torneo.');
       return;
     }
-    if (!form.organizador.trim()) {
-      setProblema('Falta el nombre de la organización.');
+    const torneoValidado = validarTorneoPublicacion({
+      torneos,
+      torneoId: torneoOtro ? null : form.torneoId,
+      torneoNombre: torneoEfectivo,
+      rol: 'admin',
+    });
+    if (!torneoValidado.ok) {
+      setProblema(torneoValidado.error ?? 'El torneo organizador no es válido.');
       return;
     }
-    if (!form.cancha.trim() || !form.zona.trim()) {
-      setProblema('Completá cancha y zona.');
+    if (!form.sedeId && !form.sedeNombre.trim()) {
+      setProblema('Elegí una sede o cargá los datos de otra sede para la jornada.');
       return;
     }
-    if (form.cantidadPartidos < 1) {
-      setProblema('La jornada necesita al menos un partido.');
+    if (!form.sedeId && !form.direccion.trim()) {
+      setProblema('Completá la dirección de la sede para la jornada.');
       return;
     }
+    if (sedeEfimera) {
+      const completa =
+        sedeEfimera.nombre.trim() &&
+        sedeEfimera.direccion.trim() &&
+        sedeEfimera.localidad.trim() &&
+        sedeEfimera.provincia.trim() &&
+        sedeEfimera.pais.trim();
+      if (!completa) {
+        setProblema('Completá nombre, dirección, localidad, provincia y país de la sede.');
+        return;
+      }
+    }
+    if (!form.partidos.length || form.partidos.some((partido) => !partido.hora.trim())) {
+      setProblema('La jornada necesita al menos un partido con horario.');
+      return;
+    }
+    const partidos = form.partidos.map((partido, indice) => ({
+      ...partido,
+      orden: indice + 1,
+      cancha: partido.cancha.trim(),
+    }));
     setGuardando(true);
     try {
       const jornada = await crearJornada({
         ...form,
-        torneo: torneoEfectivo,
-        organizador: form.organizador.trim(),
-        organizadorContacto: form.organizadorContacto.trim(),
-        cancha: form.cancha.trim(),
-        zona: form.zona.trim(),
+        torneoId: torneoValidado.torneoId,
+        torneo: torneoValidado.torneoNombre,
         observaciones: form.observaciones.trim(),
+        partidos,
       });
       navigate(`/admin/jornada/${jornada.id}`);
     } catch (error) {
@@ -95,11 +140,9 @@ const AdminJornadaNueva: React.FC = () => {
     }
   };
 
-  const total = form.honorarioArbitro + form.comisionFechaLisa;
-
   return (
     <V3Shell rol="admin">
-      <Link to="/admin" className="v3-link">
+      <Link to="/admin/jornadas" className="v3-link">
         ← Volver a jornadas
       </Link>
       <div className="v3-actions v3-mt">
@@ -124,21 +167,27 @@ const AdminJornadaNueva: React.FC = () => {
           <h2 className="v3-card-title">Datos de la jornada</h2>
           <div className="v3-form v3-mt">
             <label className="v3-field">
-              <span>Torneo *</span>
+              <span>Torneo organizador *</span>
               <select
-                value={torneoOtro ? TORNEO_OTRO : form.torneo}
+                value={torneoOtro ? TORNEO_OTRO : (form.torneoId ?? '')}
                 onChange={(evento) => {
                   if (evento.target.value === TORNEO_OTRO) {
                     setTorneoOtro(true);
+                    setForm((actual) => ({ ...actual, torneoId: null, torneo: '' }));
                     return;
                   }
+                  const torneo = torneos.find((item) => item.id === evento.target.value);
                   setTorneoOtro(false);
-                  cambiar('torneo', evento.target.value);
+                  setForm((actual) => ({
+                    ...actual,
+                    torneoId: torneo?.id ?? null,
+                    torneo: torneo?.nombre ?? '',
+                  }));
                 }}
               >
                 <option value="">Elegí un torneo</option>
                 {torneos.map((torneo) => (
-                  <option key={torneo.id} value={torneo.nombre}>
+                  <option key={torneo.id} value={torneo.id}>
                     {torneo.nombre}
                   </option>
                 ))}
@@ -156,85 +205,41 @@ const AdminJornadaNueva: React.FC = () => {
               </label>
             ) : null}
             <label className="v3-field">
-              <span>Organización</span>
-              <input
-                value={form.organizador}
-                onChange={(evento) => cambiar('organizador', evento.target.value)}
-                placeholder="Nombre de la organización"
-              />
-            </label>
-            <label className="v3-field">
-              <span>Contacto de la organización</span>
-              <input
-                value={form.organizadorContacto}
-                onChange={(evento) => cambiar('organizadorContacto', evento.target.value)}
-                placeholder="WhatsApp o email"
-              />
-            </label>
-            <label className="v3-field">
               <span>Fecha</span>
               <input type="date" value={form.fecha} onChange={(evento) => cambiar('fecha', evento.target.value)} />
             </label>
-            <label className="v3-field">
-              <span>Hora de inicio</span>
-              <input type="time" value={form.hora} onChange={(evento) => cambiar('hora', evento.target.value)} />
-            </label>
-            <label className="v3-field">
-              <span>Zona</span>
-              <input
-                value={form.zona}
-                onChange={(evento) => cambiar('zona', evento.target.value)}
-                placeholder="Mataderos, CABA"
-              />
-            </label>
-            <label className="v3-field v3-field--ancho">
-              <span>Cancha / lugar</span>
-              <input
-                value={form.cancha}
-                onChange={(evento) => cambiar('cancha', evento.target.value)}
-                placeholder="Club / cancha"
-              />
-            </label>
-            <label className="v3-field">
-              <span>Modalidad</span>
-              <select value={form.modalidad} onChange={(evento) => cambiar('modalidad', evento.target.value)}>
-                {MODALIDADES.map((modalidad) => (
-                  <option key={modalidad} value={modalidad}>
-                    {modalidad}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="v3-field">
-              <span>Categoría</span>
-              <select value={form.categoria} onChange={(evento) => cambiar('categoria', evento.target.value)}>
-                {CATEGORIAS.map((categoria) => (
-                  <option key={categoria} value={categoria}>
-                    {categoria === 'Libre' ? 'Libre (todas las categorías)' : categoria}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="v3-field">
-              <span>Cantidad de partidos</span>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                value={form.cantidadPartidos}
-                onChange={(evento) => cambiar('cantidadPartidos', Number(evento.target.value))}
-              />
-            </label>
-            <label className="v3-field">
-              <span>Duración por partido (min)</span>
-              <input
-                type="number"
-                min={10}
-                max={180}
-                value={form.duracionMin}
-                onChange={(evento) => cambiar('duracionMin', Number(evento.target.value))}
-              />
-            </label>
+            <SedePicker
+              sedes={sedes}
+              sedeId={form.sedeId}
+              efimera={sedeEfimera}
+              onSeleccionar={(sede: Sede | null) => {
+                setSedeEfimera(null);
+                setForm((actual) => ({
+                  ...actual,
+                  sedeId: sede?.id ?? null,
+                  sedeNombre: sede?.nombre ?? '',
+                  direccion: sede ? direccionCompleta(sede) : '',
+                }));
+              }}
+              onCambiarEfimera={(sede: NuevaSede | null) => {
+                setSedeEfimera(sede);
+                setForm((actual) => ({
+                  ...actual,
+                  sedeId: null,
+                  sedeNombre: sede?.nombre ?? '',
+                  direccion: sede
+                    ? direccionCompleta({
+                        ...sede,
+                        provincia: normalizarProvincia(sede.pais, sede.provincia),
+                      })
+                    : '',
+                }));
+              }}
+            />
+            <PartidosEditor
+              partidos={form.partidos}
+              onChange={(partidos) => setForm((actual) => ({ ...actual, partidos }))}
+            />
             <label className="v3-field">
               <span>Honorario del árbitro</span>
               <input
@@ -292,13 +297,25 @@ const AdminJornadaNueva: React.FC = () => {
               </div>
               <div className="v3-dato">
                 <span>Total organización</span>
-                <strong>{formatearPesos(total)}</strong>
+                <strong>
+                  {formatearPesos(
+                    totalJornada({
+                      honorarioArbitro: form.honorarioArbitro,
+                      comisionFechaLisa: form.comisionFechaLisa,
+                    }),
+                  )}
+                </strong>
               </div>
               <div className="v3-dato">
                 <span>Partidos</span>
                 <strong>
-                  {form.cantidadPartidos} × {form.duracionMin} min
+                  {form.partidos.length} ·{' '}
+                  {form.partidos.reduce((suma, partido) => suma + (partido.duracionMin || 0), 0)} min en total
                 </strong>
+              </div>
+              <div className="v3-dato">
+                <span>Dirección</span>
+                <strong>{form.direccion || 'Elegí una sede o cargá otra sede'}</strong>
               </div>
             </div>
             <p className="v3-small v3-muted v3-mt">

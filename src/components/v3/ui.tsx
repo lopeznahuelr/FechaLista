@@ -9,6 +9,7 @@ const TONO_JORNADA: Record<EstadoJornada, string> = {
   confirmada: 'ok',
   realizada: 'neutral',
   cancelada: 'danger',
+  rechazada: 'danger',
 };
 
 export const Pill: React.FC<{ children: ReactNode; tono?: string }> = ({ children, tono = 'neutral' }) => (

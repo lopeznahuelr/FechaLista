@@ -40,6 +40,14 @@ const FilaOrganizador: React.FC<FilaOrganizadorProps> = ({
   onEstado,
   onGuardar,
 }) => {
+  const {
+    torneos,
+    solicitudesTorneo,
+    asociarTorneoPorEmail,
+    desasociarTorneo,
+    aprobarSolicitudTorneo,
+    rechazarSolicitudTorneo,
+  } = useV3();
   const [ocupado, setOcupado] = useState(false);
   const [editando, setEditando] = useState(false);
   const [form, setForm] = useState({
@@ -50,6 +58,43 @@ const FilaOrganizador: React.FC<FilaOrganizadorProps> = ({
     clave: organizador.clave,
     fotoUrl: organizador.fotoUrl ?? '',
   });
+  const [torneoElegido, setTorneoElegido] = useState('');
+  const [problemaTorneo, setProblemaTorneo] = useState('');
+  const [avisoTorneo, setAvisoTorneo] = useState('');
+  const [ocupadoTorneo, setOcupadoTorneo] = useState('');
+
+  const misTorneos = torneos.filter((torneo) => torneo.organizadorId === organizador.id);
+  const misSolicitudes = solicitudesTorneo.filter(
+    (solicitud) => solicitud.organizadorId === organizador.id && solicitud.estado === 'pendiente',
+  );
+  const torneosLibres = torneos.filter((torneo) => !torneo.organizadorId);
+
+  const ejecutarTorneo = async (clave: string, accion: () => Promise<void>, mensaje: string) => {
+    setProblemaTorneo('');
+    setAvisoTorneo('');
+    setOcupadoTorneo(clave);
+    try {
+      await accion();
+      setAvisoTorneo(mensaje);
+    } catch (error) {
+      setProblemaTorneo(error instanceof Error ? error.message : 'No pudimos actualizar los torneos.');
+    } finally {
+      setOcupadoTorneo('');
+    }
+  };
+
+  const asociarTorneo = async () => {
+    if (!torneoElegido) return;
+    const torneo = torneos.find((item) => item.id === torneoElegido);
+    await ejecutarTorneo(
+      'asociar',
+      async () => {
+        await asociarTorneoPorEmail(torneoElegido, organizador.email);
+        setTorneoElegido('');
+      },
+      `${torneo?.nombre ?? 'El torneo'} se asoció a ${organizador.email}.`,
+    );
+  };
 
   const ejecutar = async (accion: () => Promise<void>) => {
     setOcupado(true);
@@ -145,6 +190,109 @@ const FilaOrganizador: React.FC<FilaOrganizadorProps> = ({
             </div>
 
             <div className="v3-mt">
+              <h3 className="v3-card-title">Torneos organizadores</h3>
+              {problemaTorneo ? <div className="v3-alert v3-alert--error">{problemaTorneo}</div> : null}
+              {avisoTorneo ? <div className="v3-alert v3-alert--ok">{avisoTorneo}</div> : null}
+              <div className="v3-stack v3-mt">
+                {misTorneos.map((torneo) => (
+                  <div key={torneo.id} className="v3-arbitro-row">
+                    <div className="v3-arbitro-info">
+                      <strong>{torneo.nombre}</strong>
+                    </div>
+                    <button
+                      type="button"
+                      className="v3-btn v3-btn--sm v3-btn--danger"
+                      aria-label={`Desasociar ${torneo.nombre} de ${organizador.email}`}
+                      onClick={() =>
+                        void ejecutarTorneo(
+                          torneo.id,
+                          () => desasociarTorneo(torneo.id),
+                          `${torneo.nombre} se desasoció de ${organizador.nombre}.`,
+                        )
+                      }
+                      disabled={ocupadoTorneo !== ''}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {!misTorneos.length ? <p className="v3-card-sub">Sin torneos asociados.</p> : null}
+              </div>
+
+              {misSolicitudes.length ? (
+                <div className="v3-mt">
+                  <h3 className="v3-card-title">Solicitudes pendientes</h3>
+                  <div className="v3-stack v3-mt">
+                    {misSolicitudes.map((solicitud) => {
+                      const torneo = torneos.find((item) => item.id === solicitud.torneoId);
+                      return (
+                        <div key={solicitud.id} className="v3-arbitro-row">
+                          <div className="v3-arbitro-info">
+                            <strong>{torneo?.nombre ?? 'Torneo'}</strong>
+                          </div>
+                          <div className="v3-copy">
+                            <button
+                              type="button"
+                              className="v3-btn v3-btn--sm v3-btn--primary"
+                              onClick={() =>
+                                void ejecutarTorneo(
+                                  solicitud.id,
+                                  () => aprobarSolicitudTorneo(solicitud.id),
+                                  `${torneo?.nombre ?? 'El torneo'} se asoció a ${organizador.nombre}.`,
+                                )
+                              }
+                              disabled={ocupadoTorneo !== ''}
+                            >
+                              Aprobar
+                            </button>
+                            <button
+                              type="button"
+                              className="v3-btn v3-btn--sm v3-btn--danger"
+                              onClick={() =>
+                                void ejecutarTorneo(
+                                  solicitud.id,
+                                  () => rechazarSolicitudTorneo(solicitud.id),
+                                  `Se rechazó la solicitud de ${organizador.nombre}.`,
+                                )
+                              }
+                              disabled={ocupadoTorneo !== ''}
+                            >
+                              Rechazar
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+
+              {torneosLibres.length && organizador.estado === 'aprobado' ? (
+                <div className="v3-copy v3-mt" style={{ alignItems: 'flex-end' }}>
+                  <label className="v3-field" style={{ flex: 1, minWidth: 180 }}>
+                    <span>Asociar torneo del catálogo</span>
+                    <select value={torneoElegido} onChange={(evento) => setTorneoElegido(evento.target.value)}>
+                      <option value="">Elegí un torneo</option>
+                      {torneosLibres.map((torneo) => (
+                        <option key={torneo.id} value={torneo.id}>
+                          {torneo.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="v3-btn v3-btn--sm v3-btn--primary"
+                    onClick={() => void asociarTorneo()}
+                    disabled={!torneoElegido || ocupadoTorneo !== ''}
+                  >
+                    Asociar a esta cuenta
+                  </button>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="v3-mt">
               <h3 className="v3-card-title">Reseñas recibidas</h3>
               <ListaResenas resenas={resenas} vacio="Todavía no recibió calificaciones de árbitros." />
             </div>
@@ -236,8 +384,16 @@ const FilaOrganizador: React.FC<FilaOrganizadorProps> = ({
 };
 
 const AdminOrganizadores: React.FC<{ embebido?: boolean }> = ({ embebido = false }) => {
-  const { session, organizadores, jornadas, calificaciones, actualizarOrganizador, cambiarEstadoOrganizador, listo } =
-    useV3();
+  const {
+    session,
+    organizadores,
+    jornadas,
+    torneos,
+    calificaciones,
+    actualizarOrganizador,
+    cambiarEstadoOrganizador,
+    listo,
+  } = useV3();
   const [problema, setProblema] = useState('');
   const [filtro, setFiltro] = useState<'todos' | EstadoArbitro>('todos');
   const [busqueda, setBusqueda] = useState('');
@@ -365,14 +521,17 @@ const AdminOrganizadores: React.FC<{ embebido?: boolean }> = ({ embebido = false
                 (item) =>
                   item.autorRol === 'arbitro' &&
                   (item.receptorId === `org:${org.id}` ||
-                    jornadas.some((jornada) => jornada.id === item.jornadaId && perteneceAOrganizacion(jornada, org))),
+                    jornadas.some(
+                      (jornada) => jornada.id === item.jornadaId && perteneceAOrganizacion(jornada, org, torneos),
+                    )),
               )
               .map((item) => ({
                 id: item.id,
                 puntaje: item.puntaje,
                 comentario: item.comentario,
-                autorNombre: item.autorNombre,
+                autorNombre: '',
                 autorRol: item.autorRol,
+                anonima: true,
                 fecha: item.createdAt,
                 contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
               }))}

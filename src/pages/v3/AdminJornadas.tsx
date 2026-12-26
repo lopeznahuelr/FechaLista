@@ -1,75 +1,12 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 
+import JornadaCard from '../../components/v3/JornadaCard';
 import V3Shell from '../../components/v3/V3Shell';
-import { PillJornada } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
-import { formatearFecha, formatearPesos, totalJornada, type Jornada } from '../../lib/v3/types';
-
-const JornadaCard: React.FC<{ jornada: Jornada; postulantes: number }> = ({ jornada, postulantes }) => {
-  const [copiado, setCopiado] = useState(false);
-  const link = `${window.location.origin}/j/${jornada.codigo}`;
-
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopiado(true);
-      window.setTimeout(() => setCopiado(false), 2000);
-    } catch {
-      window.prompt('Copiá el link:', link);
-    }
-  };
-
-  return (
-    <article className="v3-card">
-      <div className="v3-jornada-top">
-        <div>
-          <h2>{jornada.torneo}</h2>
-          <p>
-            {jornada.organizador} · {formatearFecha(jornada.fecha)} {jornada.hora}
-          </p>
-        </div>
-        <PillJornada estado={jornada.estado} />
-      </div>
-
-      <div className="v3-jornada-meta">
-        <span>
-          <span className="v3-muted">Lugar:</span> {jornada.cancha || 'Sin definir'} ({jornada.zona})
-        </span>
-        <span>
-          <span className="v3-muted">Formato:</span> {jornada.modalidad} · {jornada.categoria}
-        </span>
-        <span>
-          <span className="v3-muted">Partidos:</span> {jornada.cantidadPartidos}
-        </span>
-      </div>
-
-      <div className="v3-tags">
-        <span className="v3-tag">Árbitro: {formatearPesos(jornada.honorarioArbitro)}</span>
-        <span className="v3-tag">Total: {formatearPesos(totalJornada(jornada))}</span>
-        {jornada.urgencia ? <span className="v3-tag v3-tag--urgente">Urgente</span> : null}
-        <span className="v3-code">{jornada.codigo}</span>
-      </div>
-
-      <div className="v3-jornada-foot">
-        <span className="v3-muted v3-small">
-          {postulantes === 0 ? 'Sin postulaciones' : `${postulantes} postulación${postulantes === 1 ? '' : 'es'}`}
-        </span>
-        <div className="v3-copy">
-          <button type="button" className="v3-btn v3-btn--sm v3-btn--ghost" onClick={copiar}>
-            {copiado ? 'Copiado' : 'Copiar link'}
-          </button>
-          <Link className="v3-btn v3-btn--sm v3-btn--primary" to={`/admin/jornada/${jornada.id}`}>
-            Abrir
-          </Link>
-        </div>
-      </div>
-    </article>
-  );
-};
 
 const AdminJornadas: React.FC = () => {
-  const { session, jornadas, postulaciones, calificaciones, arbitros, listo } = useV3();
+  const { session, jornadas, postulaciones, calificaciones, arbitros, rechazarJornada, listo } = useV3();
 
   const promedio = useMemo(() => {
     if (!calificaciones.length) return null;
@@ -85,9 +22,10 @@ const AdminJornadas: React.FC = () => {
   }
   if (session.rol !== 'admin') return <Navigate to="/" replace />;
 
-  const abiertas = jornadas.filter((jornada) => !['realizada', 'cancelada'].includes(jornada.estado));
+  const cerradasEstados = ['realizada', 'cancelada', 'rechazada'];
+  const abiertas = jornadas.filter((jornada) => !cerradasEstados.includes(jornada.estado));
   const cerradas = [...jornadas]
-    .filter((jornada) => ['realizada', 'cancelada'].includes(jornada.estado))
+    .filter((jornada) => cerradasEstados.includes(jornada.estado))
     .sort((a, b) => `${b.fecha}${b.hora}`.localeCompare(`${a.fecha}${a.hora}`));
 
   const buscando = jornadas.filter((jornada) => jornada.estado === 'publicada').length;
@@ -145,7 +83,7 @@ const AdminJornadas: React.FC = () => {
           <strong>{postulacionesPendientes}</strong>
           <small>
             en jornadas abiertas{' '}
-            <Link to="/admin/postulaciones" className="v3-link">
+            <Link to="/admin/jornadas" className="v3-link">
               Ver todas
             </Link>
           </small>
@@ -183,6 +121,7 @@ const AdminJornadas: React.FC = () => {
                 (postulacion) => postulacion.jornadaId === jornada.id && postulacion.estado !== 'descartada',
               ).length
             }
+            onRechazar={(motivo) => rechazarJornada(jornada.id, motivo)}
           />
         ))}
         {!abiertas.length ? (

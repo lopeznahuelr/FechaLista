@@ -8,19 +8,27 @@ import type {
   ArbitroV3,
   AsignacionV3,
   Calificacion,
+  CategoriaV3,
   EstadoArbitro,
   Fijo,
   Jornada,
   NuevaJornada,
+  NuevaSede,
   NuevoAdministrador,
   NuevoArbitro,
   NuevoOrganizador,
+  OpcionCatalogo,
   OrganizadorCuenta,
+  PartidoJornada,
   PostulacionV3,
   ResultadoCierre,
+  Sede,
   SesionV3,
+  SolicitudTorneo,
+  TipoTorneoV3,
   TorneoV3,
 } from '../lib/v3/types';
+import { CATEGORIAS, TIPOS_TORNEO } from '../lib/v3/types';
 
 interface V3State {
   session: SesionV3;
@@ -28,11 +36,16 @@ interface V3State {
   arbitros: ArbitroV3[];
   organizadores: OrganizadorCuenta[];
   jornadas: Jornada[];
+  partidos: PartidoJornada[];
+  sedes: Sede[];
   postulaciones: PostulacionV3[];
   asignaciones: AsignacionV3[];
   calificaciones: Calificacion[];
   fijos: Fijo[];
   torneos: TorneoV3[];
+  solicitudesTorneo: SolicitudTorneo[];
+  categorias: CategoriaV3[];
+  tiposTorneo: TipoTorneoV3[];
   listo: boolean;
   error: string | null;
   remoto: boolean;
@@ -48,15 +61,34 @@ interface V3State {
   crearAdministrador: (input: NuevoAdministrador) => Promise<AdministradorCuenta>;
   actualizarAdministrador: (administradorId: string, patch: Partial<AdministradorCuenta>) => Promise<void>;
   crearJornada: (input: NuevaJornada) => Promise<Jornada>;
+  crearSede: (input: NuevaSede) => Promise<Sede>;
+  actualizarSede: (sedeId: string, patch: Partial<Sede>) => Promise<void>;
   postularse: (jornadaId: string, mensaje: string) => Promise<void>;
   elegir: (jornadaId: string, postulacionId: string) => Promise<void>;
+  asignarArbitro: (jornadaId: string, arbitroId: string) => Promise<void>;
   confirmar: (jornadaId: string) => Promise<void>;
   cancelarAsignacion: (jornadaId: string) => Promise<void>;
   cerrarJornada: (jornadaId: string, resultado: ResultadoCierre) => Promise<void>;
+  cancelarJornadaOrganizador: (jornadaId: string) => Promise<void>;
+  rechazarJornada: (jornadaId: string, motivo?: string) => Promise<void>;
   calificarOrganizador: (jornadaId: string, puntaje: number, comentario: string, autorNombre?: string) => Promise<void>;
   calificarArbitro: (jornadaId: string, puntaje: number, comentario: string) => Promise<void>;
   alternarFijo: (torneo: string, organizador: string, arbitroId: string, nota?: string) => Promise<void>;
   crearTorneo: (nombre: string) => Promise<TorneoV3>;
+  actualizarTorneo: (torneoId: string, nombre: string) => Promise<void>;
+  eliminarTorneo: (torneoId: string) => Promise<void>;
+  solicitarAsociacionTorneo: (torneoId: string, organizadorId: string) => Promise<SolicitudTorneo>;
+  cancelarSolicitudTorneo: (solicitudId: string, organizadorId: string) => Promise<void>;
+  aprobarSolicitudTorneo: (solicitudId: string) => Promise<void>;
+  rechazarSolicitudTorneo: (solicitudId: string) => Promise<void>;
+  asociarTorneoPorEmail: (torneoId: string, email: string) => Promise<void>;
+  desasociarTorneo: (torneoId: string, organizadorId?: string) => Promise<void>;
+  crearCategoria: (nombre: string) => Promise<CategoriaV3>;
+  actualizarCategoria: (categoriaId: string, nombre: string) => Promise<void>;
+  eliminarCategoria: (categoriaId: string) => Promise<void>;
+  crearTipoTorneo: (nombre: string) => Promise<TipoTorneoV3>;
+  actualizarTipoTorneo: (tipoId: string, nombre: string) => Promise<void>;
+  eliminarTipoTorneo: (tipoId: string) => Promise<void>;
 }
 
 const V3Context = createContext<V3State | null>(null);
@@ -72,6 +104,15 @@ function administradorSemilla(): AdministradorCuenta {
     estado: 'activo',
     createdAt: new Date().toISOString(),
   };
+}
+
+/** Opciones por defecto si la tabla del catálogo todavía no está migrada. */
+function opcionesSemilla(prefijo: string, nombres: string[]): OpcionCatalogo[] {
+  return nombres.map((nombre, indice) => ({
+    id: `${prefijo}-inicial-${indice + 1}`,
+    nombre,
+    createdAt: new Date(0).toISOString(),
+  }));
 }
 
 /**
@@ -94,17 +135,22 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [arbitros, setArbitros] = useState<ArbitroV3[]>([]);
   const [organizadores, setOrganizadores] = useState<OrganizadorCuenta[]>([]);
   const [jornadas, setJornadas] = useState<Jornada[]>([]);
+  const [partidos, setPartidos] = useState<PartidoJornada[]>([]);
+  const [sedes, setSedes] = useState<Sede[]>([]);
   const [postulaciones, setPostulaciones] = useState<PostulacionV3[]>([]);
   const [asignaciones, setAsignaciones] = useState<AsignacionV3[]>([]);
   const [calificaciones, setCalificaciones] = useState<Calificacion[]>([]);
   const [fijos, setFijos] = useState<Fijo[]>([]);
   const [torneos, setTorneos] = useState<TorneoV3[]>([]);
+  const [solicitudesTorneo, setSolicitudesTorneo] = useState<SolicitudTorneo[]>([]);
+  const [categorias, setCategorias] = useState<CategoriaV3[]>([]);
+  const [tiposTorneo, setTiposTorneo] = useState<TipoTorneoV3[]>([]);
   const [listo, setListo] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      const [adm, arb, org, jor, pos, asi, cal, fij, tor] = await Promise.all([
+      const [adm, arb, org, jor, pos, asi, cal, fij, tor, cat, tip, par, sed, sol] = await Promise.all([
         cargarAdministradores(),
         dbV3.listArbitros(),
         dbV3.listOrganizadores(),
@@ -114,18 +160,29 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
         dbV3.listCalificaciones(),
         dbV3.listFijos(),
         // Si la migración de torneos todavía no se aplicó, la app sigue funcionando
-        // con el selector manual ("Otro").
+        // con el selector manual ("Otro") y el catálogo por defecto.
         dbV3.listTorneos().catch(() => []),
+        dbV3.listCategorias().catch(() => null),
+        dbV3.listTiposTorneo().catch(() => null),
+        // Si todavía no se aplicó la migración de partidos/sedes, se degrada sin romper.
+        dbV3.listPartidos().catch(() => []),
+        dbV3.listSedes().catch(() => []),
+        dbV3.listSolicitudesTorneo().catch(() => []),
       ]);
       setAdministradores(adm);
       setArbitros(arb);
       setOrganizadores(org);
       setJornadas(jor);
+      setPartidos(par);
+      setSedes(sed);
       setPostulaciones(pos);
       setAsignaciones(asi);
       setCalificaciones(cal);
       setFijos(fij);
       setTorneos(tor);
+      setSolicitudesTorneo(sol);
+      setCategorias(cat ?? opcionesSemilla('categoria', CATEGORIAS));
+      setTiposTorneo(tip ?? opcionesSemilla('tipo', TIPOS_TORNEO));
 
       // Mantiene la sesión del administrador al día (nombre editado o cuenta
       // suspendida) y migra sesiones viejas que no tenían adminId.
@@ -346,6 +403,26 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     [refresh],
   );
 
+  const crearSede = useCallback(
+    async (input: NuevaSede) => {
+      if (session.rol !== 'admin') {
+        throw new Error('Solo un administrador puede cargar sedes en el catálogo.');
+      }
+      const sede = await dbV3.crearSede(input);
+      await refresh();
+      return sede;
+    },
+    [refresh, session.rol],
+  );
+
+  const actualizarSede = useCallback(
+    async (sedeId: string, patch: Partial<Sede>) => {
+      await dbV3.actualizarSede(sedeId, patch);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const arbitroActual = session.arbitroId;
 
   const postularse = useCallback(
@@ -363,6 +440,15 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       await refresh();
     },
     [refresh],
+  );
+
+  const asignarArbitro = useCallback(
+    async (jornadaId: string, arbitroId: string) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede asignar árbitros.');
+      await dbV3.asignarArbitro(jornadaId, arbitroId);
+      await refresh();
+    },
+    [refresh, session.rol],
   );
 
   const confirmar = useCallback(
@@ -389,6 +475,24 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       await refresh();
     },
     [refresh],
+  );
+
+  const cancelarJornadaOrganizador = useCallback(
+    async (jornadaId: string) => {
+      if (session.rol !== 'organizador') throw new Error('Iniciá sesión como organización para cancelar la jornada.');
+      await dbV3.cancelarJornadaOrganizador(jornadaId);
+      await refresh();
+    },
+    [refresh, session.rol],
+  );
+
+  const rechazarJornada = useCallback(
+    async (jornadaId: string, motivo = '') => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede rechazar jornadas.');
+      await dbV3.rechazarJornada(jornadaId, motivo);
+      await refresh();
+    },
+    [refresh, session.rol],
   );
 
   const calificarOrganizador = useCallback(
@@ -425,6 +529,127 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
     [refresh],
   );
 
+  const actualizarTorneo = useCallback(
+    async (torneoId: string, nombre: string) => {
+      await dbV3.actualizarTorneo(torneoId, nombre);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const eliminarTorneo = useCallback(
+    async (torneoId: string) => {
+      await dbV3.eliminarTorneo(torneoId);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const solicitarAsociacionTorneo = useCallback(
+    async (torneoId: string, organizadorId: string) => {
+      const solicitud = await dbV3.solicitarAsociacionTorneo(torneoId, organizadorId);
+      await refresh();
+      return solicitud;
+    },
+    [refresh],
+  );
+
+  const cancelarSolicitudTorneo = useCallback(
+    async (solicitudId: string, organizadorId: string) => {
+      await dbV3.cancelarSolicitudTorneo(solicitudId, organizadorId);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const aprobarSolicitudTorneo = useCallback(
+    async (solicitudId: string) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede aprobar solicitudes.');
+      await dbV3.aprobarSolicitudTorneo(solicitudId);
+      await refresh();
+    },
+    [refresh, session.rol],
+  );
+
+  const rechazarSolicitudTorneo = useCallback(
+    async (solicitudId: string) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede rechazar solicitudes.');
+      await dbV3.rechazarSolicitudTorneo(solicitudId);
+      await refresh();
+    },
+    [refresh, session.rol],
+  );
+
+  const asociarTorneoPorEmail = useCallback(
+    async (torneoId: string, email: string) => {
+      if (session.rol !== 'admin') throw new Error('Solo un administrador puede asociar torneos.');
+      await dbV3.asociarTorneoPorEmail(torneoId, email);
+      await refresh();
+    },
+    [refresh, session.rol],
+  );
+
+  const desasociarTorneo = useCallback(
+    async (torneoId: string, organizadorId?: string) => {
+      if (!organizadorId && session.rol !== 'admin') {
+        throw new Error('Solo un administrador puede desasociar torneos de otras cuentas.');
+      }
+      await dbV3.desasociarTorneo(torneoId, organizadorId);
+      await refresh();
+    },
+    [refresh, session.rol],
+  );
+
+  const crearCategoria = useCallback(
+    async (nombre: string) => {
+      const categoria = await dbV3.crearCategoria(nombre);
+      await refresh();
+      return categoria;
+    },
+    [refresh],
+  );
+
+  const actualizarCategoria = useCallback(
+    async (categoriaId: string, nombre: string) => {
+      await dbV3.actualizarCategoria(categoriaId, nombre);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const eliminarCategoria = useCallback(
+    async (categoriaId: string) => {
+      await dbV3.eliminarCategoria(categoriaId);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const crearTipoTorneo = useCallback(
+    async (nombre: string) => {
+      const tipo = await dbV3.crearTipoTorneo(nombre);
+      await refresh();
+      return tipo;
+    },
+    [refresh],
+  );
+
+  const actualizarTipoTorneo = useCallback(
+    async (tipoId: string, nombre: string) => {
+      await dbV3.actualizarTipoTorneo(tipoId, nombre);
+      await refresh();
+    },
+    [refresh],
+  );
+
+  const eliminarTipoTorneo = useCallback(
+    async (tipoId: string) => {
+      await dbV3.eliminarTipoTorneo(tipoId);
+      await refresh();
+    },
+    [refresh],
+  );
+
   const value = useMemo<V3State>(
     () => ({
       session,
@@ -432,11 +657,16 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       arbitros,
       organizadores,
       jornadas,
+      partidos,
+      sedes,
       postulaciones,
       asignaciones,
       calificaciones,
       fijos,
       torneos,
+      solicitudesTorneo,
+      categorias,
+      tiposTorneo,
       listo,
       error,
       remoto: isSupabaseConfigured,
@@ -452,15 +682,34 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       crearAdministrador,
       actualizarAdministrador,
       crearJornada,
+      crearSede,
+      actualizarSede,
       postularse,
       elegir,
+      asignarArbitro,
       confirmar,
       cancelarAsignacion,
       cerrarJornada,
+      cancelarJornadaOrganizador,
+      rechazarJornada,
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
       crearTorneo,
+      actualizarTorneo,
+      eliminarTorneo,
+      solicitarAsociacionTorneo,
+      cancelarSolicitudTorneo,
+      aprobarSolicitudTorneo,
+      rechazarSolicitudTorneo,
+      asociarTorneoPorEmail,
+      desasociarTorneo,
+      crearCategoria,
+      actualizarCategoria,
+      eliminarCategoria,
+      crearTipoTorneo,
+      actualizarTipoTorneo,
+      eliminarTipoTorneo,
     }),
     [
       session,
@@ -468,11 +717,16 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       arbitros,
       organizadores,
       jornadas,
+      partidos,
+      sedes,
       postulaciones,
       asignaciones,
       calificaciones,
       fijos,
       torneos,
+      solicitudesTorneo,
+      categorias,
+      tiposTorneo,
       listo,
       error,
       refresh,
@@ -487,15 +741,34 @@ export const V3Provider: React.FC<{ children: ReactNode }> = ({ children }) => {
       crearAdministrador,
       actualizarAdministrador,
       crearJornada,
+      crearSede,
+      actualizarSede,
       postularse,
       elegir,
+      asignarArbitro,
       confirmar,
       cancelarAsignacion,
       cerrarJornada,
+      cancelarJornadaOrganizador,
+      rechazarJornada,
       calificarOrganizador,
       calificarArbitro,
       alternarFijo,
       crearTorneo,
+      actualizarTorneo,
+      eliminarTorneo,
+      solicitarAsociacionTorneo,
+      cancelarSolicitudTorneo,
+      aprobarSolicitudTorneo,
+      rechazarSolicitudTorneo,
+      asociarTorneoPorEmail,
+      desasociarTorneo,
+      crearCategoria,
+      actualizarCategoria,
+      eliminarCategoria,
+      crearTipoTorneo,
+      actualizarTipoTorneo,
+      eliminarTipoTorneo,
     ],
   );
 

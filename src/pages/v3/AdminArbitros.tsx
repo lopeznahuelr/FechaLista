@@ -4,9 +4,10 @@ import { Navigate } from 'react-router-dom';
 import FotoPicker from '../../components/v3/FotoPicker';
 import { ListaResenas, type ResenaVista } from '../../components/v3/Resenas';
 import V3Shell from '../../components/v3/V3Shell';
-import { Avatar, Estrellas, Pill } from '../../components/v3/ui';
+import { Avatar } from '../../components/v3/ui';
 import { useV3 } from '../../context/V3Context';
 import {
+  HACE_CUANTO_ARBITRA,
   NOMBRES_ESTADO_ARBITRO,
   formatearPesos,
   metricasArbitro,
@@ -16,14 +17,25 @@ import {
   type TorneoV3,
 } from '../../lib/v3/types';
 
-const TONO_ESTADO: Record<EstadoArbitro, string> = {
-  pendiente: 'wait',
-  aprobado: 'ok',
-  rechazado: 'danger',
-  suspendido: 'danger',
+const FILTROS: ('todos' | EstadoArbitro)[] = ['pendiente', 'aprobado', 'suspendido', 'rechazado', 'todos'];
+
+const ETIQUETA_ESTADO_TABLA: Record<EstadoArbitro, string> = {
+  pendiente: 'Pendiente',
+  aprobado: 'Aprobado',
+  rechazado: 'Rechazado',
+  suspendido: 'Suspendido',
 };
 
-const FILTROS: ('todos' | EstadoArbitro)[] = ['pendiente', 'aprobado', 'suspendido', 'rechazado', 'todos'];
+function resumirLista(items: string[], maximo = 2): string {
+  if (!items.length) return 'Sin cargar';
+  if (items.length <= maximo) return items.join(' · ');
+  return `${items.slice(0, maximo).join(' · ')} +${items.length - maximo}`;
+}
+
+function codigoVisualArbitro(id: string): string {
+  const limpio = id.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+  return `FL-${(limpio.slice(-4) || '0000').padStart(4, '0')}`;
+}
 
 interface FilaArbitroProps {
   arbitro: ArbitroV3;
@@ -61,7 +73,7 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
     email: arbitro.email,
     dni: arbitro.dni,
     zona: arbitro.zona,
-    experiencia: String(arbitro.experiencia ?? 0),
+    haceCuantoArbitra: arbitro.haceCuantoArbitra ?? '',
     tarifa: arbitro.tarifa != null ? String(arbitro.tarifa) : '',
     clave: arbitro.clave ?? '',
     fotoUrl: arbitro.fotoUrl ?? '',
@@ -85,7 +97,7 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
         email: form.email.trim(),
         dni: form.dni.trim(),
         zona: form.zona.trim(),
-        experiencia: Number(form.experiencia) || 0,
+        haceCuantoArbitra: form.haceCuantoArbitra,
         tarifa: form.tarifa ? Number(form.tarifa) : null,
         clave: form.clave,
         fotoUrl: form.fotoUrl,
@@ -95,37 +107,49 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
   };
 
   const fijoActual = fijos.find((fijo) => fijo.torneo === torneo);
+  const zonas = arbitro.zonasCobertura.length ? arbitro.zonasCobertura : arbitro.zona ? [arbitro.zona] : [];
+  const calificacion = metricas.promedio === null ? '—' : metricas.promedio.toFixed(1);
 
   return (
-    <article className={abierto ? 'v3-registro is-open' : 'v3-registro'}>
-      <div className="v3-registro-main">
-        <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} foto={arbitro.fotoUrl} />
-        <div className="v3-registro-id">
-          <strong>
-            {arbitro.nombre} {arbitro.apellido}
-          </strong>
-          <span>
-            DNI {arbitro.dni || '—'} · {arbitro.email || 'Sin email'}
+    <article className={abierto ? 'v3-registro v3-registro--arbitro is-open' : 'v3-registro v3-registro--arbitro'}>
+      <div className="v3-arbitro-fila">
+        <div className="v3-arbitro-persona">
+          <Avatar nombre={arbitro.nombre} apellido={arbitro.apellido} foto={arbitro.fotoUrl} />
+          <div className="v3-arbitro-identidad">
+            <strong>
+              {arbitro.nombre} {arbitro.apellido}
+            </strong>
+            <span title={`ID ${arbitro.id}`}>{codigoVisualArbitro(arbitro.id)}</span>
+          </div>
+        </div>
+        <div className="v3-arbitro-celda v3-arbitro-celda--estado">
+          <span className={`v3-arbitro-estado is-${arbitro.estado}`}>
+            {ETIQUETA_ESTADO_TABLA[arbitro.estado].toUpperCase()}
           </span>
         </div>
-        <div className="v3-registro-dato">
-          <span>Zona</span>
-          <strong>{arbitro.zona || 'Sin zona'}</strong>
+        <div className="v3-arbitro-celda">
+          <span className="v3-arbitro-etiqueta">Zonas</span>
+          <strong title={zonas.join(', ')}>{resumirLista(zonas)}</strong>
         </div>
-        <div className="v3-registro-dato v3-registro-dato--ancho">
-          <span>Modalidades</span>
-          <strong>{arbitro.modalidades.join(', ') || 'Sin cargar'}</strong>
+        <div className="v3-arbitro-celda">
+          <span className="v3-arbitro-etiqueta">Modalidades</span>
+          <strong title={arbitro.modalidades.join(', ')}>{resumirLista(arbitro.modalidades)}</strong>
         </div>
-        <div className="v3-registro-dato">
-          <span>Calificación</span>
-          <strong>
-            <Estrellas valor={metricas.promedio} cantidad={metricas.calificaciones} />
+        <div className="v3-arbitro-celda v3-arbitro-celda--numero">
+          <span className="v3-arbitro-etiqueta">Ganado FL</span>
+          <strong title={`${formatearPesos(metricas.dineroGanado)} ganados en FechaLista`}>
+            {formatearPesos(metricas.dineroGanado)}
           </strong>
         </div>
-        <div className="v3-registro-estado">
-          <Pill tono={TONO_ESTADO[arbitro.estado]}>{NOMBRES_ESTADO_ARBITRO[arbitro.estado]}</Pill>
+        <div className="v3-arbitro-celda v3-arbitro-celda--numero">
+          <span className="v3-arbitro-etiqueta">Part. FL</span>
+          <strong title={`${metricas.jornadas} jornadas en total`}>{metricas.realizadas}</strong>
         </div>
-        <div className="v3-registro-acciones">
+        <div className="v3-arbitro-celda v3-arbitro-celda--numero">
+          <span className="v3-arbitro-etiqueta">Calif.</span>
+          <strong title={`${metricas.calificaciones} calificaciones`}>{calificacion}</strong>
+        </div>
+        <div className="v3-arbitro-acciones">
           {arbitro.estado === 'pendiente' ? (
             <>
               <button
@@ -149,6 +173,26 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
           <button type="button" className="v3-btn v3-btn--sm v3-btn--ghost" onClick={onAbrir}>
             {abierto ? 'Cerrar' : 'Ver ficha'}
           </button>
+          {arbitro.estado === 'aprobado' ? (
+            <button
+              type="button"
+              className="v3-btn v3-btn--sm v3-btn--danger"
+              onClick={() => void ejecutar(() => onEstado('suspendido'))}
+              disabled={ocupado}
+            >
+              Suspender
+            </button>
+          ) : null}
+          {arbitro.estado === 'suspendido' || arbitro.estado === 'rechazado' ? (
+            <button
+              type="button"
+              className="v3-btn v3-btn--sm v3-btn--ghost"
+              onClick={() => void ejecutar(() => onEstado('aprobado'))}
+              disabled={ocupado}
+            >
+              Reactivar
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -161,12 +205,36 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
                 <strong>{arbitro.whatsapp || 'Sin WhatsApp'}</strong>
               </div>
               <div className="v3-dato">
-                <span>Experiencia</span>
-                <strong>{arbitro.experiencia} años</strong>
+                <span>¿Hace cuánto arbitra?</span>
+                <strong>{arbitro.haceCuantoArbitra || 'Sin dato'}</strong>
+              </div>
+              <div className="v3-dato">
+                <span>Título o certificación</span>
+                <strong>{arbitro.tituloArbitro || 'Sin dato'}</strong>
+              </div>
+              <div className="v3-dato">
+                <span>Partidos por mes</span>
+                <strong>{arbitro.partidosPorMes || 'Sin dato'}</strong>
+              </div>
+              <div className="v3-dato">
+                <span>Movilidad</span>
+                <strong>{arbitro.movilidad || 'Sin dato'}</strong>
+              </div>
+              <div className="v3-dato v3-registro-dato--ancho">
+                <span>Torneos, ligas o competencias</span>
+                <strong>{arbitro.torneosTrabajados || 'Sin cargar'}</strong>
+              </div>
+              <div className="v3-dato">
+                <span>Fecha de nacimiento</span>
+                <strong>{arbitro.fechaNacimiento || 'Sin dato'}</strong>
               </div>
               <div className="v3-dato">
                 <span>Tarifa de referencia</span>
                 <strong>{arbitro.tarifa ? formatearPesos(arbitro.tarifa) : 'Sin dato'}</strong>
+              </div>
+              <div className="v3-dato">
+                <span>Dinero ganado en FechaLista</span>
+                <strong>{formatearPesos(metricas.dineroGanado)}</strong>
               </div>
               <div className="v3-dato">
                 <span>Servicios</span>
@@ -192,26 +260,6 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
             </div>
 
             <div className="v3-copy v3-mt">
-              {arbitro.estado === 'aprobado' ? (
-                <button
-                  type="button"
-                  className="v3-btn v3-btn--sm v3-btn--danger"
-                  onClick={() => void ejecutar(() => onEstado('suspendido'))}
-                  disabled={ocupado}
-                >
-                  Suspender
-                </button>
-              ) : null}
-              {arbitro.estado === 'rechazado' || arbitro.estado === 'suspendido' ? (
-                <button
-                  type="button"
-                  className="v3-btn v3-btn--sm v3-btn--ghost"
-                  onClick={() => void ejecutar(() => onEstado('aprobado'))}
-                  disabled={ocupado}
-                >
-                  Reactivar
-                </button>
-              ) : null}
               <button
                 type="button"
                 className="v3-btn v3-btn--sm v3-btn--ghost"
@@ -268,13 +316,18 @@ const FilaArbitro: React.FC<FilaArbitroProps> = ({
                     <input value={form.zona} onChange={(evento) => setForm({ ...form, zona: evento.target.value })} />
                   </label>
                   <label className="v3-field">
-                    <span>Experiencia (años)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={form.experiencia}
-                      onChange={(evento) => setForm({ ...form, experiencia: evento.target.value })}
-                    />
+                    <span>¿Hace cuánto arbitra?</span>
+                    <select
+                      value={form.haceCuantoArbitra}
+                      onChange={(evento) => setForm({ ...form, haceCuantoArbitra: evento.target.value })}
+                    >
+                      <option value="">Sin dato</option>
+                      {HACE_CUANTO_ARBITRA.map((opcion) => (
+                        <option key={opcion} value={opcion}>
+                          {opcion}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label className="v3-field">
                     <span>Tarifa de referencia</span>
@@ -390,7 +443,7 @@ const AdminArbitros: React.FC<{ embebido?: boolean }> = ({ embebido = false }) =
     .filter((arbitro) => filtro === 'todos' || arbitro.estado === filtro)
     .filter((arbitro) => {
       if (!termino) return true;
-      return `${arbitro.nombre} ${arbitro.apellido} ${arbitro.email} ${arbitro.dni} ${arbitro.zona}`
+      return `${arbitro.nombre} ${arbitro.apellido} ${arbitro.email} ${arbitro.dni} ${arbitro.zona} ${arbitro.zonasCobertura.join(' ')} ${arbitro.modalidades.join(' ')} ${codigoVisualArbitro(arbitro.id)}`
         .toLowerCase()
         .includes(termino);
     });
@@ -462,7 +515,7 @@ const AdminArbitros: React.FC<{ embebido?: boolean }> = ({ embebido = false }) =
           <input
             value={busqueda}
             onChange={(evento) => setBusqueda(evento.target.value)}
-            placeholder="Nombre, DNI, email o zona"
+            placeholder="Buscar por nombre, DNI, ID, zona o modalidad"
           />
         </label>
         <div className="v3-copy">
@@ -479,38 +532,51 @@ const AdminArbitros: React.FC<{ embebido?: boolean }> = ({ embebido = false }) =
         </div>
       </div>
 
-      <div className="v3-lista">
-        {visibles.map((arbitro) => (
-          <FilaArbitro
-            key={arbitro.id}
-            arbitro={arbitro}
-            abierto={abierto === arbitro.id}
-            onAbrir={() => setAbierto((actual) => (actual === arbitro.id ? null : arbitro.id))}
-            metricas={metricasArbitro(arbitro.id, asignaciones, calificaciones)}
-            resenas={calificaciones
-              .filter((item) => item.receptorRol === 'arbitro' && item.receptorId === arbitro.id)
-              .map((item) => ({
-                id: item.id,
-                puntaje: item.puntaje,
-                comentario: item.comentario,
-                autorNombre: item.autorNombre,
-                autorRol: item.autorRol,
-                fecha: item.createdAt,
-                contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
-              }))}
-            fijos={fijos.filter((fijo) => fijo.arbitroId === arbitro.id)}
-            torneos={torneos}
-            onEstado={(estado) => cambiarEstado(arbitro.id, estado)}
-            onGuardar={(patch) => guardarArbitro(arbitro.id, patch)}
-            onFijo={(torneo, organizador, nota) => marcarFijo(arbitro.id, torneo, organizador, nota)}
-          />
-        ))}
-        {!visibles.length ? (
-          <div className="v3-vacio">
-            <strong>No hay árbitros {filtro === 'todos' ? 'cargados' : 'en este estado'}</strong>
-            <p>Cuando un árbitro cree su perfil, va a aparecer acá para que lo valides.</p>
-          </div>
-        ) : null}
+      <div className="v3-arbitros-tabla">
+        <div className="v3-arbitros-head" aria-hidden="true">
+          <span>Árbitro</span>
+          <span>Estado</span>
+          <span>Zonas</span>
+          <span>Modalidades</span>
+          <span className="v3-arbitros-head--numero">Ganado FL</span>
+          <span className="v3-arbitros-head--numero">Part. FL</span>
+          <span className="v3-arbitros-head--numero">Calif.</span>
+          <span />
+        </div>
+        <div className="v3-arbitros-cuerpo">
+          {visibles.map((arbitro) => (
+            <FilaArbitro
+              key={arbitro.id}
+              arbitro={arbitro}
+              abierto={abierto === arbitro.id}
+              onAbrir={() => setAbierto((actual) => (actual === arbitro.id ? null : arbitro.id))}
+              metricas={metricasArbitro(arbitro.id, asignaciones, calificaciones, jornadas)}
+              resenas={calificaciones
+                .filter((item) => item.receptorRol === 'arbitro' && item.receptorId === arbitro.id)
+                .map((item) => ({
+                  id: item.id,
+                  puntaje: item.puntaje,
+                  comentario: item.comentario,
+                  autorNombre: '',
+                  autorRol: item.autorRol,
+                  anonima: true,
+                  fecha: item.createdAt,
+                  contexto: jornadas.find((jornada) => jornada.id === item.jornadaId)?.torneo,
+                }))}
+              fijos={fijos.filter((fijo) => fijo.arbitroId === arbitro.id)}
+              torneos={torneos}
+              onEstado={(estado) => cambiarEstado(arbitro.id, estado)}
+              onGuardar={(patch) => guardarArbitro(arbitro.id, patch)}
+              onFijo={(torneo, organizador, nota) => marcarFijo(arbitro.id, torneo, organizador, nota)}
+            />
+          ))}
+          {!visibles.length ? (
+            <div className="v3-vacio">
+              <strong>No hay árbitros {filtro === 'todos' ? 'cargados' : 'en este estado'}</strong>
+              <p>Cuando un árbitro cree su perfil, va a aparecer acá para que lo valides.</p>
+            </div>
+          ) : null}
+        </div>
       </div>
     </>
   );

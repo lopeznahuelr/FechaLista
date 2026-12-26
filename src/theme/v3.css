@@ -333,6 +333,16 @@
   margin-bottom: 20px;
 }
 
+.v3-kpis--cinco {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .v3-kpis--cinco {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .v3-kpi {
   background: #fff;
   border-radius: 18px;
@@ -340,7 +350,7 @@
   padding: 16px 18px;
 }
 
-.v3-kpi span {
+.v3-kpi > span {
   display: block;
   font-size: 12px;
   text-transform: uppercase;
@@ -349,7 +359,7 @@
   margin-bottom: 8px;
 }
 
-.v3-kpi strong {
+.v3-kpi > strong {
   font-family: var(--fl-font-display);
   font-size: 30px;
   line-height: 1;
@@ -360,6 +370,142 @@
   margin-top: 6px;
   color: var(--fl-muted);
   font-size: 12px;
+}
+
+/* Panel del árbitro: dinero y calificación en dos mitades grandes. */
+.v3-kpis.v3-kpis--duo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.v3-kpis.v3-kpis--tres {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.v3-kpis.v3-kpis--chico .v3-kpi {
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+
+.v3-kpis.v3-kpis--chico .v3-kpi > span {
+  margin-bottom: 4px;
+  font-size: 11px;
+}
+
+.v3-kpis.v3-kpis--chico .v3-kpi > strong {
+  font-size: 24px;
+}
+
+.v3-kpi--grande {
+  padding: 20px 22px;
+}
+
+.v3-kpi--grande > strong {
+  font-size: 42px;
+}
+
+.v3-kpi--calificacion {
+  display: flex;
+  flex-direction: column;
+}
+
+.v3-kpi-estrellas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.v3-kpi-estrellas small {
+  margin-top: 0;
+  color: var(--fl-muted);
+  font-size: 12px;
+}
+
+.v3-kpi-ultima-resena {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--fl-surface);
+  border: 1px solid var(--fl-line);
+  font-size: 13px;
+}
+
+.v3-kpi-ultima-resena p {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+
+.v3-kpi-ultima-resena-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.v3-kpi--calificacion > .v3-btn {
+  align-self: flex-start;
+}
+
+.v3-card--destacada {
+  border-color: var(--fl-accent, #f4c430);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+/* Historial compacto del árbitro. */
+.v3-historial {
+  display: grid;
+  gap: 8px;
+}
+
+.v3-historial-item {
+  border: 1px solid var(--fl-line);
+  border-radius: 14px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.v3-historial-fila {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 10px 12px;
+}
+
+.v3-historial-info {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.v3-historial-info strong {
+  display: block;
+  font-size: 15px;
+  line-height: 1.25;
+}
+
+.v3-historial-info span {
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+.v3-historial-puntaje {
+  flex: 0 0 auto;
+}
+
+.v3-historial-fila .v3-copy {
+  gap: 6px;
+}
+
+.v3-historial-detalle {
+  padding: 12px;
+  border-top: 1px solid var(--fl-line);
+  background: #fafafa;
+}
+
+.v3-historial-detalle .v3-card-title {
+  font-size: 16px;
 }
 
 /* Jornada --------------------------------------------------------------- */
@@ -697,6 +843,59 @@
   min-width: 160px;
 }
 
+.v3-field input.v3-field-readonly,
+.v3-field input[readonly] {
+  background: #efeeea;
+  color: #5d5b56;
+  border-color: #dfddd8;
+  cursor: default;
+}
+
+.v3-sede-nueva {
+  border: 1px dashed #cfcdc7;
+  border-radius: 16px;
+  padding: 14px;
+  background: #faf9f6;
+}
+
+.v3-partidos-editor {
+  border-top: 1px solid var(--fl-line);
+  padding-top: 16px;
+}
+
+.v3-partidos-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.v3-partido-card {
+  border: 1px solid var(--fl-line);
+  border-radius: 16px;
+  padding: 14px;
+  background: #faf9f6;
+}
+
+.v3-partido-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.v3-partido-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--fl-line);
+  font-size: 14px;
+}
+
 /* Botones ---------------------------------------------------------------- */
 
 .v3-btn {
@@ -964,7 +1163,217 @@
   grid-column: 1 / -1;
 }
 
+/* Listado de árbitros: tabla -------------------------------------------- */
+
+.v3-arbitros-tabla {
+  --v3-arbitro-grid: minmax(190px, 1.7fr) minmax(82px, 0.72fr) minmax(100px, 0.9fr) minmax(130px, 1.1fr)
+    minmax(85px, 0.8fr) minmax(50px, 0.45fr) minmax(50px, 0.45fr) minmax(185px, auto);
+  background: #fff;
+  border: var(--v3-border);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px rgba(13, 35, 64, 0.05);
+  overflow: hidden;
+}
+
+.v3-arbitros-head {
+  display: grid;
+  grid-template-columns: var(--v3-arbitro-grid);
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--fl-brand);
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.v3-arbitros-head--numero {
+  text-align: center;
+}
+
+.v3-arbitros-cuerpo {
+  display: flex;
+  flex-direction: column;
+}
+
+.v3-registro--arbitro {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  border-bottom: 1px solid var(--fl-line);
+}
+
+.v3-registro--arbitro:last-child {
+  border-bottom: 0;
+}
+
+.v3-registro--arbitro:hover {
+  background: #fbfbfa;
+}
+
+.v3-registro--arbitro.is-open {
+  border-color: var(--fl-line);
+  background: #fff;
+}
+
+.v3-arbitro-fila {
+  display: grid;
+  grid-template-columns: var(--v3-arbitro-grid);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+}
+
+.v3-arbitro-persona {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.v3-arbitro-identidad {
+  min-width: 0;
+}
+
+.v3-arbitro-identidad strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-arbitro-identidad span {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #b8860b;
+}
+
+.v3-arbitro-celda {
+  min-width: 0;
+}
+
+.v3-arbitro-celda strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v3-arbitro-etiqueta {
+  display: none;
+}
+
+.v3-arbitro-celda--numero {
+  text-align: center;
+}
+
+.v3-arbitro-celda--numero strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.v3-arbitro-estado {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  color: var(--fl-muted);
+  white-space: nowrap;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--fl-surface-2);
+}
+
+.v3-arbitro-estado.is-aprobado {
+  color: #1f6b2a;
+  background: #dff3e1;
+}
+
+.v3-arbitro-estado.is-pendiente {
+  color: #7a5a00;
+  background: #fff4d6;
+}
+
+.v3-arbitro-estado.is-suspendido,
+.v3-arbitro-estado.is-rechazado {
+  color: #9b1c1c;
+  background: #fde3e3;
+}
+
+.v3-arbitro-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 /* Responsive ------------------------------------------------------------- */
+
+@media (max-width: 1020px) {
+  .v3-arbitros-tabla {
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .v3-arbitros-head {
+    display: none;
+  }
+
+  .v3-arbitros-cuerpo {
+    gap: 10px;
+  }
+
+  .v3-registro--arbitro {
+    border: var(--v3-border);
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(13, 35, 64, 0.05);
+  }
+
+  .v3-registro--arbitro:last-child {
+    border-bottom: var(--v3-border);
+  }
+
+  .v3-arbitro-fila {
+    grid-template-columns: 42px minmax(0, 1fr) auto;
+    gap: 10px;
+    padding: 12px 16px;
+  }
+
+  .v3-arbitro-persona {
+    grid-column: 1 / 3;
+  }
+
+  .v3-arbitro-celda {
+    display: none;
+  }
+
+  .v3-arbitro-celda--estado {
+    display: flex;
+    grid-column: 3;
+    grid-row: 1;
+    align-self: start;
+    justify-self: end;
+  }
+
+  .v3-arbitro-acciones {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
 
 @media (max-width: 900px) {
   .v3-ingreso,
@@ -1026,6 +1435,15 @@
   .v3-form,
   .v3-datos {
     grid-template-columns: 1fr;
+  }
+
+  .v3-kpis.v3-kpis--duo,
+  .v3-kpis.v3-kpis--tres {
+    grid-template-columns: 1fr;
+  }
+
+  .v3-kpi--grande > strong {
+    font-size: 34px;
   }
 
   .v3-top-inner {
@@ -1302,4 +1720,347 @@
   margin: 8px 0 6px;
   font-size: 14px;
   line-height: 1.5;
+}
+
+.v3-resena--compacta {
+  padding: 11px 12px;
+  border-radius: 12px;
+}
+
+.v3-ultima-resena {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--fl-line);
+}
+
+.v3-ultima-resena-title {
+  font-family: var(--fl-font-display);
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+
+.v3-resena--compacta .v3-resena-texto {
+  margin: 6px 0 4px;
+  font-size: 13px;
+}
+
+.v3-resena-top--sin-autor {
+  justify-content: flex-start;
+}
+
+/* ---------------------------------------------------------------------------
+   Ubicación actual, navegación activa y términos y condiciones
+   --------------------------------------------------------------------------- */
+.v3-nav a.is-active {
+  color: #fff;
+  text-decoration: underline;
+  text-decoration-color: var(--fl-accent);
+  text-underline-offset: 4px;
+  text-decoration-thickness: 2px;
+}
+
+.v3-nav a.v3-nav-cta.is-active {
+  text-decoration: none;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);
+}
+
+.v3-migas {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: var(--fl-muted);
+}
+
+.v3-migas-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.v3-migas-item strong {
+  color: var(--fl-ink);
+  font-weight: 700;
+}
+
+.v3-migas-sep {
+  opacity: 0.45;
+}
+
+.v3-terminos-acepto {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.v3-terminos-acepto .v3-check {
+  padding: 6px 10px;
+}
+
+.v3-terminos {
+  display: grid;
+  gap: 2px;
+}
+
+.v3-terminos > .v3-card-sub {
+  margin: 0 0 8px;
+}
+
+.v3-terminos-seccion {
+  border-top: 1px solid var(--fl-line);
+  margin-top: 16px;
+  padding-top: 18px;
+}
+
+.v3-terminos-seccion h2 {
+  font-family: var(--fl-font-display);
+  font-size: 18px;
+  line-height: 1.25;
+  margin: 0 0 10px;
+}
+
+.v3-terminos-seccion p {
+  margin: 0 0 10px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: #3b3a37;
+}
+
+.v3-terminos-indice {
+  position: sticky;
+  top: 16px;
+}
+
+.v3-terminos-indice nav ul {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  gap: 8px;
+}
+
+.v3-terminos-indice nav li {
+  margin: 0;
+}
+
+.v3-terminos-indice nav a {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+@media (max-width: 760px) {
+  .v3-terminos-indice {
+    position: static;
+  }
+}
+
+.v3-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.v3-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border: 1px solid #d9d8d4;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--fl-muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.v3-step-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #efeeea;
+  color: var(--fl-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.v3-step.is-active {
+  border-color: var(--fl-brand);
+  background: #eef2f7;
+  color: var(--fl-ink);
+}
+
+.v3-step.is-active .v3-step-num {
+  background: var(--fl-brand);
+  color: #fff;
+}
+
+.v3-step.is-done {
+  border-color: #b9d9c2;
+  color: #2f6b46;
+}
+
+.v3-step.is-done .v3-step-num {
+  background: #d9efe0;
+  color: #2f6b46;
+}
+
+.v3-step-info p {
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.v3-field-hint {
+  align-self: flex-end;
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+/* Jornadas disponibles para árbitros ------------------------------------- */
+
+.v3-disponible {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+}
+
+.v3-disponible-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.v3-fecha-bloque {
+  flex: 0 0 86px;
+  width: 86px;
+  min-height: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  background: var(--fl-brand);
+  color: #fff;
+  text-align: center;
+  line-height: 1;
+}
+
+.v3-fecha-dia {
+  font-family: var(--fl-font-display);
+  font-size: 30px;
+  font-weight: 700;
+}
+
+.v3-fecha-mes {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--fl-accent);
+}
+
+.v3-fecha-semana {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.v3-disponible-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.v3-disponible-titulo {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.v3-disponible-titulo h2 {
+  margin: 0;
+  font-family: var(--fl-font-display);
+  font-size: 22px;
+  line-height: 1.15;
+}
+
+.v3-disponible-titulo .v3-tags {
+  flex-shrink: 0;
+}
+
+.v3-disponible-meta {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: var(--fl-muted);
+  line-height: 1.45;
+}
+
+.v3-disponible-pago {
+  margin: 10px 0 0;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fl-muted);
+}
+
+.v3-disponible-pago strong {
+  font-family: var(--fl-font-display);
+  font-size: 20px;
+  color: var(--fl-ink);
+}
+
+.v3-disponible-foot {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-top: 1px dashed var(--fl-line);
+  padding-top: 14px;
+}
+
+.v3-disponible-foot .v3-field {
+  flex: 1;
+  min-width: 180px;
+}
+
+@media (max-width: 640px) {
+  .v3-disponible {
+    padding: 14px;
+  }
+
+  .v3-disponible-head {
+    gap: 12px;
+  }
+
+  .v3-fecha-bloque {
+    flex-basis: 72px;
+    width: 72px;
+    min-height: 78px;
+  }
+
+  .v3-fecha-dia {
+    font-size: 26px;
+  }
+
+  .v3-disponible-titulo h2 {
+    font-size: 20px;
+  }
+
+  .v3-disponible-foot .v3-btn {
+    width: 100%;
+  }
 }
